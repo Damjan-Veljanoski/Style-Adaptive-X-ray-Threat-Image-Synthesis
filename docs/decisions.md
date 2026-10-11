@@ -66,18 +66,39 @@ Entry format:
 - **Decision:** All training runs on a single shared RTX 5070 (12 GB). Use a PyTorch build for CUDA 12.8 or newer. Detector experiments use a fixed PIDray subset rather than the full dataset, and long runs go overnight.
 - **Why:** It is the available hardware. 12 GB fits RWSC-Fusion at 256×256 and small YOLO models at 640 px.
 
-## D-010: Midterm target
+## D-010: Midterm target (timeline superseded by D-014)
 - **Date:** 2026-10-11
 - **Decision:** Midterm report and presentation are due 2026-10-28. Team target: finished by 2026-10-26, experiments frozen 2026-10-24. Must-haves: masked source library, filtered PIDray splits, Experiment A results, simple-compositor samples, scanner-style comparison figure. Nice-to-haves: Experiment B results, first RWSC-Fusion samples.
 - **Why:** Leaves two days of buffer before the deadline.
+
+## D-011: Color augmentation reduced for X-ray images
+- **Date:** 2026-10-11
+- **Decision:** In detector training, no hue shift (`hsv_h: 0.0`, Ultralytics default 0.015) and reduced saturation jitter (`hsv_s: 0.3`, default 0.7). Brightness jitter stays at the default (`hsv_v: 0.4`). Set in `configs/detector.yaml` and applied identically in experiments A–D.
+- **Why:** In pseudo-colored X-ray images, color encodes material: orange = organic, blue = metal/inorganic, green = mixed. Hue shifts and large saturation changes would distort this cue, so standard photo augmentation is inappropriate. Brightness changes are kept because they resemble thickness and density variation.
+- **Alternatives considered:** Ultralytics defaults (fair across A–D but not X-ray-appropriate); disabling all color augmentation (less robustness to scanner differences).
+
+## D-012: Hand-drawn polygon masks for the lab items
+- **Date:** 2026-10-11
+- **Decision:** The masks of the lab source library are drawn by hand as polygons in X-AnyLabeling (no SAM), saved as labelme JSON in `data/lab/manual/`. `scripts/build_lab_library.py` turns them into masks and cutouts; the automatic masks are only a fallback for scans not yet annotated (`mask_source` column in `instances.csv`). Conventions: one polygon per item labelled `knife`/`wrench`/`scissors`; holes (scissor finger loops, wrench ring and jaw openings) as separate polygons labelled `hole`; pliers and touching or overlapping items are not labelled (D-007).
+- **Why:** The automatic masks have jagged, slightly too large outlines and broken or filled-in holes (L-010). On scan 6 the hand-drawn polygon follows the knife edge closely, while the automatic mask adds a 1–2 px halo (558 px extra, IoU 0.913 between the two). SAM with a box prompt was also less accurate than hand-drawn polygons.
+- **Consequences:** About 53 items to draw (roughly 2–4 min each); scans can be split between team members.
+
+## D-013: Detector settings fixed for experiments A–D
+- **Date:** 2026-10-11
+- **Decision:** Experiment A was trained with `configs/detector.yaml` as proposed: YOLO26s (COCO-pretrained), 640 px, 50 epochs, batch 16, seed 0, deterministic, no early stopping (patience 100), color augmentation per D-011, JPEG augmentation quality 60–95 with p = 0.5 (D-008). Experiments B–D reuse these settings unchanged (D-006).
+- **Why:** The settings fit the schedule (76.5 min training on the RTX 5070). Training curves show no need to change the budget: validation mAP50-95 leveled off between epochs 40 and 50 (0.876 → 0.879, best epoch 48) and validation loss did not rise (no overfitting). Early stopping was not used because `best.pt` is already selected on validation, and stopping early would cut off YOLO's low-learning-rate and no-mosaic final epochs and give A–D different training budgets.
+
+## D-014: Midterm schedule
+- **Date:** 2026-10-11
+- **Decision:** All midterm experiments, figures and analysis are finished by Monday 2026-10-26. Tuesday 2026-10-27 is only for finishing the report, making the slides and rehearsing. Submission and presentation on Wednesday 2026-10-28. Weekly plans: `docs/week1.md` (Oct 11–17), `docs/week2.md` (Oct 18–24), `docs/week3.md` (Oct 25–27). Supersedes the timeline in D-010.
+- **Why:** Keeps a full day for writing and rehearsal; Experiment A finished on day 1, so B and a start on RWSC-Fusion fit before the midterm.
 
 ---
 
 ## Pending decisions
 
 - **Development OS:** WSL2 (dataset kept on the Linux file system) vs native Linux vs Windows. Measure GPU utilization during training first.
-- **Detector model:** e.g., YOLOv8s vs YOLO11s, image size, epochs, seed. Must be fixed before Experiment A starts.
-- **PIDray images containing other classes:** drop those images, or keep them and drop the other-class labels.
+- **PIDray images containing other classes:** used in Experiment A as proposed and implemented in `src/xray_tip/pidray.py`: keep the images and drop the other-class labels, so those objects count as bag contents. Training uses all train images with a target class plus negatives equal to 25% of that number (11,650 images); validation is a fixed 10% of the train split (2,946 images); test sets are used in full.
 - **Rescans:** whether to rescan the wrenches from scans 57 and 58 without the pliers, and overlapping items separately.
 - **Scan 7:** keep or drop, pending a check of the bottom-edge artifact.
 - **PIDray source (L-009):** original release from Google Drive (`pidray.zip`, 11 GB, no benign images) vs. the expanded release via Baidu or course staff. If original: which images serve as synthesis backgrounds (e.g., train images with none of our three classes) and how false positives are measured.

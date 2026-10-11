@@ -1,0 +1,34 @@
+# Detector settings shared by experiments A-D (D-006): change them only before Experiment A
+# starts, then keep them fixed so the four conditions differ only in their training images.
+# Status: proposed defaults, see Pending decisions in docs/decisions.md.
+
+model: yolo26s.pt        # newest Ultralytics family (YOLO26), small size: fits 12 GB comfortably
+imgsz: 640               # PIDray images are ~620x450
+epochs: 50
+batch: 16
+seed: 0
+deterministic: true
+workers: 8
+patience: 100            # effectively no early stopping: same training budget for every condition
+cache: false             # set to "ram" or "disk" if data loading is the bottleneck (GPU idle in nvidia-smi)
+
+# Color augmentation (D-011). In X-ray images color encodes material (orange = organic,
+# blue = metal, green = mixed), so hue is not shifted and saturation changes are kept small.
+# Brightness (value) changes stay at the Ultralytics default: they mimic thickness/density variation.
+hsv_h: 0.0               # Ultralytics default 0.015
+hsv_s: 0.3               # Ultralytics default 0.7
+hsv_v: 0.4               # Ultralytics default 0.4
+
+# JPEG-compression augmentation on every training image, real and synthetic (D-008).
+jpeg_aug:
+  quality_min: 60
+  quality_max: 95
+  p: 0.5
+
+# PIDray conversion (D-005)
+data:
+  pidray_root: pidray
+  out_dir: data/pidray_yolo
+  val_fraction: 0.1      # of the official train split
+  neg_ratio: 0.25        # training images with none of our classes, relative to images with one
+  seed: 0

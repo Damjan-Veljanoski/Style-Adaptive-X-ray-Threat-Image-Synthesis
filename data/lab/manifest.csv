@@ -1,0 +1,53 @@
+scan,file,classes,n_included,n_excluded,usable,mask_source,note
+6,2011-01-01-004734-6.jpg,knife,1,0,yes,manual,
+7,2011-01-01-004946-7.jpg,knife,1,1,yes,auto,Bottom of scan cut off and artifact strip below the knife; check knife tip is complete.
+8,2011-01-01-005105-8.jpg,,0,0,no,,"Empty bag, no item."
+9,2011-01-01-005202-9.jpg,knife,1,0,yes,auto,
+10,2011-01-01-005249-10.jpg,knife,1,0,yes,auto,Edge-on view.
+11,2011-01-01-005357-11.jpg,knife,1,0,yes,auto,Near edge-on view.
+12,2011-01-01-005431-12.jpg,knife,1,0,yes,auto,Edge-on view.
+13,2011-01-01-005522-13.jpg,knife,1,0,yes,auto,
+14,2011-01-01-005548-14.jpg,knife,1,0,yes,auto,
+15,2011-01-01-005651-15.jpg,knife,1,0,yes,auto,
+16,2011-01-01-005802-16.jpg,knife,1,0,yes,auto,
+17,2011-01-01-005833-17.jpg,knife,1,0,yes,auto,
+18,2011-01-01-005908-18.jpg,knife,1,0,yes,auto,
+19,2011-01-01-005940-19.jpg,scissors,1,0,yes,auto,
+20,2011-01-01-010008-20.jpg,scissors,1,0,yes,auto,
+21,2011-01-01-010034-21.jpg,scissors,1,0,yes,auto,
+23,2011-01-01-010222-23.jpg,,0,1,no,,"Scan artifact, no item."
+24,2011-01-01-010402-24.jpg,scissors,1,0,yes,auto,
+25,2011-01-01-010505-25.jpg,,0,0,no,,Blank scan.
+26,2011-01-01-010642-26.jpg,knife,1,0,yes,auto,Near edge-on view.
+27,2011-01-01-010753-27.jpg,scissors,1,0,yes,auto,
+28,2011-01-01-010923-28.jpg,scissors,1,0,yes,auto,
+29,2011-01-01-010959-29.jpg,scissors,1,0,yes,auto,
+30,2011-01-01-011349-30.jpg,scissors,1,0,yes,auto,
+31,2011-01-01-011423-31.jpg,knife,1,0,yes,auto,
+32,2011-01-01-011444-32.jpg,knife,1,0,yes,auto,
+33,2011-01-01-011514-33.jpg,knife,1,0,yes,auto,
+34,2011-01-01-011541-34.jpg,knife,1,0,yes,auto,
+35,2011-01-01-011611-35.jpg,knife,1,0,yes,auto,
+36,2011-01-01-011645-36.jpg,knife,1,0,yes,auto,
+37,2011-01-01-011718-37.jpg,knife,1,0,yes,auto,
+38,2011-01-01-011749-38.jpg,knife,1,0,yes,auto,
+39,2011-01-01-011825-39.jpg,knife,1,0,yes,auto,
+40,2011-01-01-012100-40.jpg,knife,1,0,yes,auto,
+41,2011-01-01-012145-41.jpg,scissors,1,1,yes,auto,
+42,2011-01-01-012226-42.jpg,,0,1,no,,
+43,2011-01-01-012258-43.jpg,scissors,3,0,yes,auto,
+44,2011-01-01-012318-44.jpg,scissors,1,0,yes,auto,
+45,2011-01-01-012351-45.jpg,scissors,1,0,yes,auto,
+46,2011-01-01-012423-46.jpg,wrench,2,0,yes,auto,
+47,2011-01-01-012454-47.jpg,wrench,2,0,yes,auto,"Two wrenches lie very close; split automatically, check the boundary."
+48,2011-01-01-012516-48.jpg,wrench,1,0,yes,auto,
+49,2011-01-01-012545-49.jpg,wrench,1,0,yes,auto,
+50,2011-01-01-012658-50.jpg,wrench,1,1,yes,auto,
+51,2011-01-01-012738-51.jpg,wrench,1,0,yes,auto,
+52,2011-01-01-012819-52.jpg,wrench,1,0,yes,auto,Edge-on view; class uncertain (looks like a wrench on its side).
+53,2011-01-01-012853-53.jpg,wrench,1,1,yes,auto,
+54,2011-01-01-012925-54.jpg,wrench,3,0,yes,auto,
+55,2011-01-01-013158-55.jpg,wrench,1,1,yes,auto,
+56,2011-01-01-013237-56.jpg,,0,1,no,,
+57,2011-01-01-013322-57.jpg,wrench,2,1,yes,auto,
+58,2011-01-01-013357-58.jpg,,0,2,no,,

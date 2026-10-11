@@ -88,5 +88,30 @@ Entry format:
 - **Description:** The current PIDray repo (github.com/lutao2021/PIDray) hosts the images only on Baidu Netdisk, which failed for us. Its Google Drive folder has only `annotation.tar.gz` (~16 MB) and `model_weights.zip` (~1 GB). The original release (github.com/bywang2018/security-dataset) is on Google Drive as `pidray.zip` (11 GB): 47,677 images (29,457 train; 18,220 test as easy/hard/hidden) with boxes and masks, but **without** the 76,809 benign images added in the IJCV version.
 - **Impact:** No dedicated benign bags for synthesis backgrounds and no benign test images for measuring false positives, unless another source is found.
 - **Mitigation:** See Pending decisions in decisions.md. Options: ask the course staff for a local copy of the expanded release; retry Baidu via its desktop client; otherwise use the original release with training images that contain none of our three classes as backgrounds.
-- **Status:** open
+- **Update 2026-10-11:** the original release is downloaded and converted. 17,191 train-split images contain none of our classes and form the synthesis background pool (`data/pidray_yolo/splits/backgrounds_train.txt`). Test sets contain many images without our classes, so false alarms still lower precision.
+- **Status:** mitigated (pending a possible copy of the expanded release)
 
+## L-010: Automatic masks; labelme polygons have no holes
+- **Date found:** 2026-10-11
+- **Area:** data
+- **Description:** Instance masks were generated automatically (`scripts/build_lab_library.py`): color thresholds plus per-scan seed points chosen by visual review. Scissor finger holes and wrench ring holes are represented in the PNG masks, but the labelme JSON polygons in `data/lab/review/` store only outer outlines.
+- **Impact:** Mask edges are approximate (a few pixels), and the review polygons fill the holes if they are converted back to masks.
+- **Mitigation:** The PNG masks in `data/lab/masks/` are the authoritative masks. Visually checked overlays are in `data/lab/overlays/`. Masks are eroded or feathered at compositing time (D-008).
+- **Update 2026-10-11:** A closer check at full resolution showed the automatic masks are not good enough for compositing: jagged outlines, a 1–2 px halo of background, scissor finger holes broken or filled, wrench openings partly filled. Replaced by hand-drawn polygons (D-012); `hole` polygons represent the holes.
+- **Status:** mitigated (automatic masks remain only as a fallback for scans not yet annotated)
+
+## L-011: Validation split is random by image
+- **Date found:** 2026-10-11
+- **Area:** evaluation
+- **Description:** PIDray provides no bag or session IDs, so the validation set is a random 10% of the official train split (`data/pidray_yolo/`, seed 0). Similar-looking bags or repeated items may appear in both train and validation.
+- **Impact:** Validation scores may be optimistic. Validation is used only to choose the best epoch, not for reported results. Confirmed in Experiment A: knife mAP50-95 is 0.88 on validation but 0.29–0.54 on the test sets (L-012).
+- **Mitigation:** All reported detection results come from the untouched official test sets (easy, hard, hidden), which were collected separately from the train split.
+- **Status:** accepted
+
+## L-012: Knives generalize poorly from PIDray train to test
+- **Date found:** 2026-10-11
+- **Area:** data / evaluation
+- **Description:** In Experiment A (`runs/detect/expA_real_only`), knife mAP50-95 is 0.88 on validation but 0.34 (easy), 0.54 (hard) and 0.29 (hidden) on the official test sets. Wrenches score about 0.93 everywhere. On test_easy, of 928 real knives, 599 are detected as knife, 237 are predicted as scissors and 81 are missed (confusion matrix). Knife box sizes and aspect ratios are similar in train and test (median box area 6.9% vs 5.4–5.9% of the image). Crops show different knife designs: training knives are mostly cleaver-like, folding and utility knives, while the test sets include many long, thin kitchen blades.
+- **Impact:** Knife is the weakest class by far. Validation (a random sample of train, L-011) does not reveal this gap. The overall mAP is pulled down mainly by knives.
+- **Mitigation:** None needed for Experiment A; it is a real property of the data, not a bug. The test sets must not be used to tune anything (leakage). It is a natural target for the synthetic data: the lab knives include long kitchen blades. Report per-class results so B–D effects on knives are visible. Whether synthetic knives help must be shown experimentally.
+- **Status:** open

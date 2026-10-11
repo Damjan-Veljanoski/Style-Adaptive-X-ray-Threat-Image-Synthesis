@@ -2,21 +2,21 @@
 
 **Goal for the week:** by Saturday the data is ready, the pipeline works end to end on a few images, and Experiment A (real-only detector) is running.
 
-Context: midterm report and presentation due 2026-10-28, team target 2026-10-26, experiments frozen 2026-10-24 (D-010). Overall milestones are in `progress.md`.
+Context: midterm report and presentation due 2026-10-28; all work done by 2026-10-26, Oct 27 for the report, slides and rehearsal (D-014). Overall milestones are in `progress.md`; next weeks in `week2.md` and `week3.md`; project summary in `project_overview.md`.
 
 ## Done by Saturday, Oct 17
 
 | # | Deliverable | Owner | Done when | Status |
 |---|---|---|---|---|
-| 1 | Environment works on the RTX 5070 | Member 3 | PyTorch (CUDA 12.8+) and Ultralytics are installed, a 1-epoch YOLO test run finishes on the GPU, and the team has decided between WSL2 and Windows. | not started |
-| 2 | PIDray downloaded and inspected | Member 1 | `pidray.zip` is unpacked on an SSD, the annotation format is known, and knife/wrench/scissors instances are counted per split. | in progress |
-| 3 | Email to course staff about the expanded PIDray release (L-009) | anyone | Sent. | not started |
-| 4 | Scan manifest | Member 1 | `manifest.csv` covers all 52 scans: class, item, number of objects, usable or not. | not started |
-| 5 | Masks and cutouts | Member 1 (others help) | Every usable object has a mask with no zipper pulls and no pliers (D-007), plus a white-background PNG cutout (D-008). | not started |
-| 6 | PIDray in 3-class YOLO format | Member 3 | Train, val and easy/hard/hidden test sets exist (D-005), plus a list of training images with none of our three classes to use as backgrounds. | not started |
-| 7 | Detector settings fixed; Experiment A started | Member 3 | Model, image size, epochs, seed and JPEG augmentation are logged as a D-entry, and training is running. | not started |
+| 1 | Environment works on the RTX 5070 | Member 3 | PyTorch (CUDA 12.8+) and Ultralytics are installed, a 1-epoch YOLO test run finishes on the GPU, and the team has decided between WSL2 and Windows. | done except the OS decision: conda env `xray-tip` (torch 2.11.0+cu128) runs on the 5070 under Windows; 1-epoch test run passed |
+| 2 | PIDray downloaded and inspected | Member 1 | `pidray.zip` is unpacked on an SSD, the annotation format is known, and knife/wrench/scissors instances are counted per split. | done (original release, `pidray/`) |
+| 3 | Email to course staff about the expanded PIDray release (L-009) | anyone | Sent. | done |
+| 4 | Scan manifest | Member 1 | `manifest.csv` covers all 52 scans: class, item, number of objects, usable or not. | done: `data/lab/manifest.csv` (generated) |
+| 5 | Masks and cutouts | Member 1 (others help) | Every usable object has a mask with no zipper pulls and no pliers (D-007), plus a white-background PNG cutout (D-008). | in progress: automatic masks too rough (L-010); hand-drawn polygons in `data/lab/manual/` (D-012), 1 of 46 scans done (scan 6) |
+| 6 | PIDray in 3-class YOLO format | Member 3 | Train, val and easy/hard/hidden test sets exist (D-005), plus a list of training images with none of our three classes to use as backgrounds. | done: `data/pidray_yolo/` (built by the Experiment A notebook) |
+| 7 | Detector settings fixed; Experiment A started | Member 3 | Model, image size, epochs, seed and JPEG augmentation are logged as a D-entry, and training is running. | done: settings fixed (D-013); Experiment A trained and evaluated (`runs/detect/expA_real_only`) |
 | 8 | Simple compositor v0 | Member 2 | Pastes a cutout into a PIDray bag (alpha blending and multiplicative TIP), writes the YOLO label, and boxes have been drawn on 20 outputs to check they are correct. | not started |
-| 9 | Repo set up and committed | anyone | Folder layout, `.gitignore` (no datasets or weights), environment file, and docs committed. | not started |
+| 9 | Repo set up and committed | anyone | Folder layout, `.gitignore` (no datasets or weights), environment file, and docs committed. | in progress: layout, `.gitignore`, `environment.yml` done; not committed yet |
 
 ## Day by day
 
