@@ -1,0 +1,29 @@
+# Conda environment for the project.
+#   conda env create -f environment.yml
+#   conda activate xray-tip
+# PyTorch is pinned to the CUDA 12.8 build: the RTX 5070 (Blackwell) needs CUDA 12.8+, and an
+# unpinned "torch" resolves to the CPU-only wheel from PyPI on Windows.
+name: xray-tip
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - python=3.11
+  - pip
+  - setuptools<82
+  - pip:
+      - --extra-index-url https://download.pytorch.org/whl/cu128
+      - torch==2.11.0+cu128
+      - torchvision==0.26.0+cu128
+      - ultralytics==8.4.175
+      - albumentations==2.0.8
+      - opencv-python
+      - numpy
+      - pandas
+      - tabulate==0.10.0
+      - matplotlib
+      - pyyaml
+      - tqdm
+      - ipykernel
+      - jupyterlab
+      - ipywidgets
