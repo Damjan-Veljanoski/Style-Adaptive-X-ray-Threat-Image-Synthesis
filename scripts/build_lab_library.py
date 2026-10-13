@@ -10,7 +10,7 @@ Writes : data/lab/
     overlays/           per-scan mask overlays and overview.jpg for visual checking
 
 Mask sources, per scan:
-    manual  data/lab/manual/<scan file stem>.json exists: polygons drawn by hand in X-AnyLabeling
+    manual  data/lab/manual/<mapped file stem>.json exists: polygons drawn by hand in X-AnyLabeling
             or labelme. This folder is never deleted or overwritten by this script.
     auto    otherwise: automatic color-threshold masks (rough; fallback only, see L-010).
 
@@ -161,13 +161,25 @@ def load_manual(json_path: Path, shape: tuple[int, int]) -> list[tuple[str, np.n
     return items
 
 
+def manual_filename(raw_path: Path) -> str:
+    """Resolve sequential manual names while preserving raw scan identities."""
+    mapping_path = OUT_DIR / "manual_filename_map.csv"
+    if mapping_path.exists():
+        with mapping_path.open(newline="", encoding="utf-8") as handle:
+            mapping = {row["original_filename"]: row["manual_filename"]
+                       for row in csv.DictReader(handle)}
+        return mapping.get(raw_path.name, raw_path.name)
+    return raw_path.name
+
+
 def init_manual() -> None:
     """Copy the usable scans (byte copies, no re-encoding) into data/lab/manual/ for hand annotation."""
     MANUAL_DIR.mkdir(parents=True, exist_ok=True)
     n_new = 0
     for f in sorted(RAW_DIR.glob("*.jpg"), key=scan_number):
-        if SPEC[scan_number(f)]["items"] and not (MANUAL_DIR / f.name).exists():
-            shutil.copy2(f, MANUAL_DIR / f.name)
+        destination = MANUAL_DIR / manual_filename(f)
+        if SPEC[scan_number(f)]["items"] and not destination.exists():
+            shutil.copy2(f, destination)
             n_new += 1
     print(f"copied {n_new} scans to {MANUAL_DIR} (existing files and annotations untouched)")
 
@@ -191,7 +203,7 @@ def main() -> None:
         img = cv2.imread(str(f))  # decoded once; everything derived is saved as PNG (D-008)
         lab, stats, _, keep = strong_components(img)
 
-        manual_json = MANUAL_DIR / f"{f.stem}.json"
+        manual_json = (MANUAL_DIR / manual_filename(f)).with_suffix(".json")
         if manual_json.exists():
             source = "manual"
             items = load_manual(manual_json, img.shape[:2])

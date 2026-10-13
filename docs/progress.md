@@ -48,6 +48,11 @@ All experiments, figures and analysis done by 2026-10-26; 2026-10-27 is for the 
 
 ## Log
 
+## 2026-10-12: Recreated local Conda environment
+- Removed the local `deep_learning` environment and created `xray-tip` from the Conda portion of `environment.yml`.
+- The current machine is `osx-arm64`, so the CUDA 12.8 wheels specified in `environment.yml` are unavailable. Installed matching macOS builds instead: PyTorch 2.11.0, torchvision 0.26.0, Ultralytics 8.4.175 and Albumentations 2.0.8, plus the remaining project packages.
+- Registered Jupyter kernel `Python (xray-tip)` at `~/Library/Jupyter/kernels/xray-tip`. Imports succeeded; CUDA is unavailable and MPS is available. Use the unchanged CUDA-pinned `environment.yml` on the RTX 5070 machine.
+
 ## 2026-09-26: Project route analysis
 - Compared three data routes (all lab, public data + Meta-TIP, lab isolated threats + public baggage) and recommended Option 3. Details in `docs/Project_3_Discussion_Summary.md`.
 
@@ -105,3 +110,8 @@ All experiments, figures and analysis done by 2026-10-26; 2026-10-27 is for the 
 ## 2026-10-11: Planning documents
 - Email to the course staff about the expanded PIDray release sent (L-009).
 - Wrote `docs/project_overview.md` (goal, data, pipeline, experiments A–D, results so far, schedule, roles) and weekly plans `docs/week2.md` (Oct 18–24) and `docs/week3.md` (Oct 25–27). Schedule logged as D-014.
+
+## 2026-10-13: Renamed manual scan copies
+- Renamed 46 JPEG copies to `data/lab/manual/1.jpg`–`46.jpg` and the existing scan-6 annotation to `1.json`; updated its `imagePath` to `1.jpg` (D-015).
+- Saved the original-to-sequential filename mapping in `data/lab/manual_filename_map.csv` and updated `scripts/build_lab_library.py` to resolve both annotation and initialization paths through it.
+- Verified all 46 JPEG SHA-256 hashes were unchanged, the JSON content changed only in `imagePath`, and all 46 builder filename lookups match. Full library regeneration was not run.

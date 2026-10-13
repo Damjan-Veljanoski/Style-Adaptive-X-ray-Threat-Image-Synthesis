@@ -93,6 +93,12 @@ Entry format:
 - **Decision:** All midterm experiments, figures and analysis are finished by Monday 2026-10-26. Tuesday 2026-10-27 is only for finishing the report, making the slides and rehearsing. Submission and presentation on Wednesday 2026-10-28. Weekly plans: `docs/week1.md` (Oct 11–17), `docs/week2.md` (Oct 18–24), `docs/week3.md` (Oct 25–27). Supersedes the timeline in D-010.
 - **Why:** Keeps a full day for writing and rehearsal; Experiment A finished on day 1, so B and a start on RWSC-Fusion fit before the midterm.
 
+## D-015: Sequential filenames for manual scans
+- **Date:** 2026-10-13
+- **Decision:** At the user's request, name the 46 scan copies in `data/lab/manual/` consecutively `1.jpg`–`46.jpg` in original scan-number order; corresponding annotations use the same numeric stem and matching `imagePath`.
+- **Why:** Simplify filenames for manual annotation.
+- **Consequences:** Preserve raw scan identities in `data/lab/manual_filename_map.csv`; the library builder resolves annotation and initialization paths through this mapping. Raw scans retain their original names (D-012).
+
 ---
 
 ## Pending decisions
