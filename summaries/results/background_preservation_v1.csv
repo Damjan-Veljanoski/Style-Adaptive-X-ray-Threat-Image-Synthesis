@@ -1,0 +1,4 @@
+model,n,MAE_outside_item,PSNR_outside_item_dB
+rwsc_v2,300,6.152,28.51
+rwsc_v1_paperloss,300,17.979,17.64
+concat,300,12.32,21.22
