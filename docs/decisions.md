@@ -99,13 +99,31 @@ Entry format:
 - **Why:** Simplify filenames for manual annotation.
 - **Consequences:** Preserve raw scan identities in `data/lab/manual_filename_map.csv`; the library builder resolves annotation and initialization paths through this mapping. Raw scans retain their original names (D-012).
 
+## D-016: Lab library from hand-drawn labels only
+- **Date:** 2026-10-24
+- **Decision:** The lab source library is built only from the hand-drawn labels in `data/lab/manual/`. Scans without a label are not used: their image copies (manual 37, 40, 43, 44, 46) were deleted and `manual_filename_map.csv` was trimmed to the 37 labelled scans. The automatic-mask fallback was removed from `scripts/build_lab_library.py`. The labels are used exactly as drawn by the team.
+- **Why:** The team checked the labels and wants only verified, hand-drawn items in the synthetic data.
+- **Consequences:** 37 scans, 44 items: 19 knives, 17 scissors, 8 wrenches. Unlabelled scans include the three edge-on knives (raw scans 10–12) and six wrench scans (47, 50, 52, 53, 54, 57). Raw scans in `Data Aug Project/` are unchanged. Supersedes the automatic fallback described in D-012.
+
+## D-017: Synthesis protocol and experiment B method
+- **Date:** 2026-10-24
+- **Decision:** 3,000 synthetic images, 1,000 per class, one lab item per image (`configs/synthesis.yaml`, seed 0). Items: the 44 hand-labelled items, cycled evenly within each class. Backgrounds: 3,000 distinct PIDray train-split images with none of our classes, excluding the 2,330 negatives already used as real training images (pool of 14,861; D-005). Random rotation (0–360°) and horizontal flip. Item size: long side drawn from the real PIDray training boxes of the same class (medians: knife 177 px, wrench 188 px, scissors 168 px), zoom limited to 0.4–1.5×. Position: at least 90% of the item on the bag region. Box label from the transformed mask. Every choice is stored in `data/synth/pairings.csv`, reused unchanged for B, C and D. Experiment B uses **multiplicative TIP** (bag × item / 255 inside a ~1 px feathered mask); alpha pasting is rendered only for figures.
+- **Why:** Multiplication follows X-ray transmission for stacked objects (RWSC-Fusion Eq. 1–4) and treats white (full transmission) as neutral, so the unlabelled finger holes and rings in the masks (L-014) have no effect. A fixed pairing file makes B, C and D differ only in the blending method (D-006). Class balance keeps the per-class comparison clean.
+- **Alternatives considered:** alpha pasting as B (pastes white loop interiors and ignores transmission); more synthetic knives to target L-012 (would mix class balance with method).
+
+## D-018: RWSC-Fusion implementation and training settings
+- **Date:** 2026-10-24
+- **Decision:** Implemented from the paper in `src/xray_tip/rwsc.py` (no official code, L-013). Training (`configs/rwsc.yaml`): 12,000 iterations × batch 8 of random 256×256 (item, bag, mask) crops, Adam lr 1e-4 with cosine decay, seed 0, loss L_LL + L_CSD + L_recon with w1 = w2 = 1. Inference runs at native resolution on a crop around the item and pastes the result back; pixels more than a few pixels outside the item keep the original bag. The ablation for experiment D replaces the RWSC module with feature concatenation (`--fusion concat`), everything else identical.
+- **Why:** Matches the paper's resolution and losses within the compute budget (one RTX 5070, L-008). w1 = w2 = 1 makes the luminance loss target the multiplicative X-ray rule (μ_fb → μ_f·μ_b). Verified before training: the losses score the multiplicative composite better than alpha pasting or the plain bag (L_LL 0.960 vs 0.971 / 0.964; L_CSD 0.315 vs 0.548 / 0.553).
+
 ---
 
 ## Pending decisions
 
+- **RWSC-Fusion loss weight (L-016):** Experiment C was run with L_LL weighted 30× because the paper's equal weights recolour the images. Confirm, or choose another fix (e.g. per-channel w1/w2 estimation as in the paper) for the final report.
 - **Development OS:** WSL2 (dataset kept on the Linux file system) vs native Linux vs Windows. Measure GPU utilization during training first.
 - **PIDray images containing other classes:** used in Experiment A as proposed and implemented in `src/xray_tip/pidray.py`: keep the images and drop the other-class labels, so those objects count as bag contents. Training uses all train images with a target class plus negatives equal to 25% of that number (11,650 images); validation is a fixed 10% of the train split (2,946 images); test sets are used in full.
 - **Rescans:** whether to rescan the wrenches from scans 57 and 58 without the pliers, and overlapping items separately.
 - **Scan 7:** keep or drop, pending a check of the bottom-edge artifact.
 - **PIDray source (L-009):** original release from Google Drive (`pidray.zip`, 11 GB, no benign images) vs. the expanded release via Baidu or course staff. If original: which images serve as synthesis backgrounds (e.g., train images with none of our three classes) and how false positives are measured.
-- **RWSC-Fusion code:** check whether official code exists; otherwise implement from the paper.
+- **Item zoom limit (L-015 follow-up):** the 0.4–1.5× zoom limit (`configs/synthesis.yaml`) clips 605 of 3,000 pairings, so synthetic scissors are smaller than real ones (median long side 150 vs 168 px). Recommendation: raise the upper limit (e.g. to 2.0×) for the final-report runs, accepting more JPEG blur on small lab items, and check whether test_hidden scissors still drop below A.

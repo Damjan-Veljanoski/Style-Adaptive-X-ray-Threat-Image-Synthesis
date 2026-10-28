@@ -27,7 +27,7 @@ So we use a **learned fusion network, RWSC-Fusion** (Duan et al., CVPR 2023; D-0
 
 | Data | Source | Use |
 |---|---|---|
-| **Isolated threat scans** | 52 scans from the lab scanner (`Data Aug Project/`), items inside an empty bag; 46 usable, **53 items: 23 knives, 16 wrenches, 14 scissors** (several physical items per class) | The items we paste. Each becomes a cutout + mask (`data/lab/`). Masks are hand-drawn polygons (D-012). |
+| **Isolated threat scans** | 52 scans from the lab scanner (`Data Aug Project/`), items inside an empty bag; 37 hand-labelled scans, **44 items: 19 knives, 8 wrenches, 17 scissors** (several physical items per class; D-016) | The items we paste. Each becomes a cutout + mask (`data/lab/`). Masks are hand-drawn polygons (D-012). |
 | **Bags and real detector data** | **PIDray**, original release (`pidray/`, 47,677 images, 12 classes). Converted to our 3 classes in `data/pidray_yolo/` | Backgrounds to paste into (17,191 train images with none of our classes); real training data (11,650 images); validation (2,946); official test sets: easy 9,482, hard 3,733, hidden 5,005 images |
 
 - **Classes (D-002):** `0 knife`, `1 wrench`, `2 scissors`. Other PIDray classes stay in the images as ordinary bag contents (their labels are dropped).
@@ -57,21 +57,24 @@ The same detector (YOLO26s, identical settings in `configs/detector.yaml`, D-013
 | Exp | Detector training data | Question it answers | Status |
 |---|---|---|---|
 | **A** | Real PIDray images only | How good is a detector without synthetic data? (the baseline) | **Done** (2026-10-11) |
-| **B** | Real + **simple composites** (alpha blending and multiplicative TIP, no learning) | Does basic pasting already help? | Planned (week 2) |
-| **C** | Real + **RWSC-Fusion** synthetic images | Does learned, style-adaptive fusion help more than simple pasting? (main result) | Planned (week 2 start, final by Nov 25) |
-| **D** | Real + images from an **RWSC ablation** (region-wise style control replaced by simpler fusion; optionally no edge attention) | Is the style-control component what makes the difference? | After the midterm |
+| **B** | Real + **simple composites** (alpha blending and multiplicative TIP, no learning) | Does basic pasting already help? | **Done** (2026-10-24; multiplicative TIP, D-017) |
+| **C** | Real + **RWSC-Fusion** synthetic images | Does learned, style-adaptive fusion help more than simple pasting? (main result) | **Done once** (2026-10-24; RWSC-Fusion v2, L-016); improved version by Nov 25 |
+| **D** | Real + images from an **RWSC ablation** (region-wise style control replaced by simpler fusion; optionally no edge attention) | Is the style-control component what makes the difference? | **Done once** (2026-10-24; concatenation instead of RWSC) |
 
 Fairness rules: B, C and D use the same number of synthetic images, the same item/background pairings, positions and class balance. Only the blending method differs.
 
-### Results so far: Experiment A (`runs/detect/expA_real_only`)
+### Results so far (single seed, pairing file v2 from 2026-10-25; `runs/analysis/comparison.md`)
 
-mAP50-95 on the real test sets:
+mAP50-95 on the real test sets, all classes (knife in brackets):
 
-| split | all | knife | wrench | scissors |
-|---|---|---|---|---|
-| test_easy | 0.713 | 0.339 | 0.942 | 0.858 |
-| test_hard | 0.752 | 0.535 | 0.910 | 0.811 |
-| test_hidden | 0.598 | 0.288 | 0.938 | 0.568 |
+| exp | test_easy | test_hard | test_hidden |
+|---|---|---|---|
+| A real only | 0.713 (0.339) | 0.752 (0.535) | 0.598 (0.288) |
+| B + multiplicative TIP | **0.778 (0.521)** | **0.780 (0.588)** | **0.616 (0.341)** |
+| C + RWSC-Fusion | 0.731 (0.384) | 0.760 (0.538) | 0.599 (0.319) |
+| D + concat ablation | 0.752 (0.421) | 0.776 (0.580) | 0.611 (0.335) |
+
+Synthetic data helps, mostly for knives; simple multiplicative TIP helps most. Our RWSC-Fusion reimplementation produces over-saturated, speckled items (`runs/analysis/synthesis_side_by_side.jpg`) and helps less. Details in `docs/progress.md` (2026-10-24).
 
 **Knives are by far the weakest class** (L-012). The test sets contain knife designs, especially long thin kitchen blades, that the PIDray training set mostly lacks; these are often mistaken for scissors. Our lab knives include such blades, so knives are where synthetic data has the most room to help. This must be shown by experiments B–D.
 
@@ -108,3 +111,5 @@ mAP50-95 on the real test sets:
 | Experiment A | `notebooks/exp_A_real_only.ipynb`, results in `runs/detect/expA_real_only/summary.md` (not in git) |
 | Environment | `environment.yml` (conda env `xray-tip`, Jupyter kernel "Python (xray-tip)") |
 | Agent instructions | `AGENTS.md`, `CLAUDE.md` |
+| Figures and tables for the report and slides | `report_assets/` (captions in its `README.md`) |
+| Full written summary of the project so far | `summaries/` |

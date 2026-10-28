@@ -6,12 +6,12 @@
 
 | # | Deliverable | Owner | Done when | Status |
 |---|---|---|---|---|
-| 1 | All running work finished | Member 3 | Experiment C finished and evaluated if it was started; otherwise its status (RWSC training progress, sample images) is documented. No new experiments after this. | not started |
-| 2 | Results tables final | Member 3 | One table comparing A vs B (vs C) per class and per test set (mAP50-95, mAP50, precision, recall), taken from the runs' `summary.md`. | not started |
-| 3 | Figures final | Member 1 | In one folder for the report: pipeline diagram, lab items and masks, scanner-style comparison, synthesis side-by-side (alpha / multiplicative / RWSC), training curves, per-class results, failure cases (error galleries, knife examples from L-012). | not started |
-| 4 | Analysis written | All | Bullet-point findings and limitations for the report: what helped, what did not, why (from `progress.md` and `limitations.md`). | not started |
-| 5 | Report text drafted | All | All sections drafted; only formatting and polish left for Oct 27. | not started |
-| 6 | Docs and code committed | anyone | Logs up to date; code, configs and docs committed and pushed. | not started |
+| 1 | All running work finished | Member 3 | Experiment C finished and evaluated if it was started; otherwise its status (RWSC training progress, sample images) is documented. No new experiments after this. | done: A–D finished on pairing file v2 (2026-10-25) |
+| 2 | Results tables final | Member 3 | One table comparing A vs B (vs C) per class and per test set (mAP50-95, mAP50, precision, recall), taken from the runs' `summary.md`. | done: `report_assets/09_tables/` (md/csv/png), `runs/analysis/comparison.md` |
+| 3 | Figures final | Member 1 | In one folder for the report: pipeline diagram, lab items and masks, scanner-style comparison, synthesis side-by-side (alpha / multiplicative / RWSC), training curves, per-class results, failure cases (error galleries, knife examples from L-012). | done: `report_assets/` (2026-10-28) |
+| 4 | Analysis written | All | Bullet-point findings and limitations for the report: what helped, what did not, why (from `progress.md` and `limitations.md`). | done: `summaries/08_interpretation.md`, `09_limitations.md` |
+| 5 | Report text drafted | All | All sections drafted; only formatting and polish left for Oct 27. | partly: `docs/report/midterm_report_draft.md` has all sections with v2 numbers; the team still has to edit it |
+| 6 | Docs and code committed | anyone | Logs up to date; code, configs and docs committed and pushed. | done: committed and pushed 2026-10-28 |
 
 ## Day by day
 
@@ -30,7 +30,7 @@
   1. Problem: why synthetic threat images
   2. Threat Image Projection and why X-ray is hard (transmission, pseudo-color, scanner style)
   3. Our route: lab-scanned items + PIDray (professor-approved)
-  4. Data: 53 lab items, masks, PIDray splits
+  4. Data: 44 lab items, masks, PIDray splits
   5. Pipeline diagram
   6. Experiments A–D and fairness rules
   7. Experiment A results; the knife gap (L-012)

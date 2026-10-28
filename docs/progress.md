@@ -24,24 +24,24 @@ All experiments, figures and analysis done by 2026-10-26; 2026-10-27 is for the 
 | PyTorch environment working on the RTX 5070 | | done |
 | PIDray downloaded and unpacked (original `pidray.zip` from Google Drive; expanded release if course staff can provide it, L-009) | Member 1 | done |
 | Scan manifest (`manifest.csv`) | Member 1 | done |
-| Per-instance masks + white-background cutouts (PNG) | Member 1 | in progress: hand-drawn polygons (D-012), 1/46 scans |
+| Per-instance masks + white-background cutouts (PNG) | Member 1 | done: 37 scans, 44 items (D-016) |
 | PIDray filtered to knife/wrench/scissors, YOLO format, train/val/test splits | Member 3 | done |
 | Detector configuration fixed | Member 3 | done (D-013) |
 | **Experiment A (real only) trained and evaluated** | Member 3 | done (`runs/detect/expA_real_only`) |
-| Simple compositor (alpha + multiplicative TIP) with automatic labels, verified visually | Member 2 | not started |
-| Scanner-style comparison figure (lab vs PIDray colors) | Member 1 | not started |
-| Experiment B (real + simple composites) *(nice to have)* | Member 2/3 | not started |
-| RWSC-Fusion first fused samples *(nice to have)* | Member 2 | not started |
-| Midterm report and slides | All | not started |
+| Simple compositor (alpha + multiplicative TIP) with automatic labels, verified visually | Member 2 | done (D-017) |
+| Scanner-style comparison figure (lab vs PIDray colors) | Member 1 | done (`runs/analysis/style_comparison.png`) |
+| Experiment B (real + simple composites) *(nice to have)* | Member 2/3 | done (`runs/detect/expB_multiplicative`) |
+| RWSC-Fusion first fused samples *(nice to have)* | Member 2 | done (`runs/rwsc/rwsc/samples/`, `runs/analysis/synthesis_side_by_side.jpg`) |
+| Midterm report and slides | All | report draft with v2 numbers (`docs/report/midterm_report_draft.md`), all figures and tables in `report_assets/`; slides by the team |
 
 ## Milestones: final (due 2026-11-25)
 
 | Item | Status |
 |---|---|
-| RWSC-Fusion trained | not started |
-| Ablation model(s) for Experiment D | not started |
-| Experiments B, C, D trained and evaluated on real test images | not started |
-| Synthesis metrics (FID/KID, edge-based measures) and analysis by class, location, scale and overlap | not started |
+| RWSC-Fusion trained | first version done 2026-10-24 (`runs/rwsc/rwsc`, L-016) |
+| Ablation model(s) for Experiment D | concat ablation done 2026-10-24 (`runs/rwsc/concat`) |
+| Experiments B, C, D trained and evaluated on real test images | done once (seed 0) on pairing file v2, 2026-10-25; repeated seeds pending |
+| Synthesis metrics (FID/KID, edge-based measures) and analysis by class, location, scale and overlap | FID/KID, background preservation, colour statistics done; analysis by location/scale/overlap pending |
 | Final report (8-page IEEE), presentation, demo video, reproducible code release | not started |
 
 ---
@@ -115,3 +115,136 @@ All experiments, figures and analysis done by 2026-10-26; 2026-10-27 is for the 
 - Renamed 46 JPEG copies to `data/lab/manual/1.jpg`–`46.jpg` and the existing scan-6 annotation to `1.json`; updated its `imagePath` to `1.jpg` (D-015).
 - Saved the original-to-sequential filename mapping in `data/lab/manual_filename_map.csv` and updated `scripts/build_lab_library.py` to resolve both annotation and initialization paths through it.
 - Verified all 46 JPEG SHA-256 hashes were unchanged, the JSON content changed only in `imagePath`, and all 46 builder filename lookups match. Full library regeneration was not run.
+
+## 2026-10-24: Lab library rebuilt from hand-drawn labels only
+- `scripts/build_lab_library.py` rewritten to use only `data/lab/manual/*.json` (no automatic masks); unlabelled image copies deleted and the filename map trimmed (D-016).
+- Result: 37 labelled scans, 44 items (knife 19, scissors 17, wrench 8); `data/lab/manifest.csv`, `instances.csv`, masks, cutouts, cutout masks and `overlays/overview.jpg` regenerated. No `hole` polygons were drawn; scissor finger loops and wrench rings are filled with the white scan background.
+
+## 2026-10-24: Synthesis pipeline and Experiment B started
+- `src/xray_tip/synthesis.py`, `scripts/make_synthetic.py`, `configs/synthesis.yaml`: pairing file `data/synth/pairings.csv` (3,000 samples, 1,000 per class, all 44 items used, 3,000 distinct backgrounds; D-017). Bug found and fixed in the bag-region detection: PIDray speckle noise made the "bag" cover the whole image, so items could float in empty space; now median-filtered first.
+- Rendered `data/synth/multiplicative/` (3,000 images + YOLO labels + `meta.csv`; about 1 min). Boxes checked visually with `scripts/preview_synthetic.py`.
+- `scripts/run_detector.py` runs an experiment end to end with the shared settings. Experiment B started 2026-10-24 12:31 (`runs/detect/expB_multiplicative`, training set 11,650 real + 3,000 synthetic).
+- RWSC-Fusion implemented (`src/xray_tip/rwsc.py`, `scripts/train_rwsc.py`, D-018). CPU checks: dataset 24 ms per triplet; RWSC 0.67M parameters, concat ablation 0.41M; both reduce the loss by about half in 25 steps.
+- Scanner-style comparison figure: `runs/analysis/style_comparison.png` (L-003 update).
+
+## 2026-10-24: Experiment B (real + multiplicative TIP) finished
+- Run: `runs/detect/expB_multiplicative` (`scripts/run_detector.py`, settings identical to A, D-013); training set 11,650 real + 3,000 multiplicative composites (D-017). Training 94.1 min, evaluation 2.7 min. Best val epoch 39.
+- mAP50-95 (mAP50), B vs A:
+
+| split | all | knife | wrench | scissors |
+|---|---|---|---|---|
+| val | 0.890 (0.977), +0.012 | 0.894, +0.012 | 0.942, +0.005 | 0.835, +0.018 |
+| test_easy | 0.770 (0.891), **+0.057** | 0.489 (0.725), **+0.151** | 0.938, −0.004 | 0.882, +0.024 |
+| test_hard | 0.777 (0.900), +0.025 | 0.587 (0.754), +0.052 | 0.916, +0.006 | 0.829, +0.018 |
+| test_hidden | 0.625 (0.750), +0.027 | 0.352 (0.457), +0.064 | 0.947, +0.009 | 0.577, +0.009 |
+
+- Knives gain most (L-012). Real test knives by predicted class (`scripts/knife_confusion.py`, score ≥ 0.25, IoU ≥ 0.5), A → B: test_easy knife 440 → 639, scissors 112 → 70, missed 375 → 219 (of 928); test_hard 521 → 548 knife, missed 248 → 212; test_hidden 168 → 194 knife, missed 279 → 249.
+- Single seed (seed 0); the size of run-to-run variation is not measured yet.
+- Comparison tables and bar charts: `runs/analysis/comparison.md`, `comparison_<metric>.png` (`scripts/compare_runs.py expA_real_only expB_multiplicative`).
+
+## 2026-10-24: RWSC-Fusion training: first attempt crashed, restarted
+- First run (`runs/rwsc/rwsc`) stopped at iteration ~450 of 12,000: a rotated, flipped item came out larger than its 256×256 crop (L-015). Losses up to then: total 3.11 → 1.36–1.48 (L_LL ~1.0, L_CSD 0.29–0.37, recon 0.07).
+- Fixed (flip-aware size, guard against items larger than the bag) and restarted with the same settings (D-018, bf16 autocast L-013). Speed 0.26 s/iteration, about 52 min.
+- Small fixes on the way: the dataset no longer stores a module object (could not be pickled to Windows data-loader workers).
+
+## 2026-10-24: RWSC-Fusion v1 trained with the paper's losses: wrong colours
+- Run `runs/rwsc/rwsc`: 12,000 iterations in 49.9 min (D-018). Loss 3.10 → 1.27 (L_LL 1.22 → 1.04, L_CSD 1.03 → 0.19, recon 0.86 → 0.036). Samples: `runs/rwsc/rwsc/samples/iter_*.jpg`.
+- The fused images are recoloured: blue (metal) regions of the bag turn red/orange and the inserted blades turn green/cyan. On 48 held-out triplets: mean absolute difference to the bag more than 3 px outside the item 18.8 grey levels; inside the item 39.5 grey levels from the multiplicative composite, blue channel 0.77× (L-016).
+- Cause: with fixed w1 = w2 = 1 the luminance loss barely separates correct from swapped colours (L_LL 1.089 for the multiplicative composite vs 1.178 with R and B swapped), while L_CSD strongly prefers the network's output (0.14) over the physically correct composite (0.43). The network trades colour fidelity for lower L_CSD. L_CSD matches the paper's Eq. 15–16.
+
+## 2026-10-24: RWSC-Fusion loss variants (1,500-iteration tests)
+- Added optional loss weights to `src/xray_tip/rwsc.py` / `configs/rwsc.yaml`: `lambda_ll` (weight of L_LL) and `lambda_bg` (L1 to the bag more than 3 px outside the item; not in the paper). Colour check: `scripts/eval_rwsc_colour.py` (48 held-out triplets).
+- Results (outMAE / inMAE vs multiplicative, grey levels; inside R/G/B ratio to multiplicative):
+
+| run | settings | outMAE | inMAE | R / G / B |
+|---|---|---|---|---|
+| `rwsc_v1_paperloss` | paper losses, 12,000 it | 18.8 | 39.5 | 1.12 / 1.21 / 0.77 |
+| `t_bg1` | lambda_bg 1 | 11.4 | 48.7 | 1.11 / 1.51 / 0.47 |
+| `t_ll10` | lambda_ll 10 | 12.3 | 30.9 | 0.96 / 1.22 / 0.91 |
+| `t_ll10_bg1` | lambda_ll 10, lambda_bg 1 | 9.0 | 28.9 | 0.92 / 1.22 / 0.88 |
+| `t_ll30` | lambda_ll 30 | 11.7 | 19.2 | 0.95 / 1.11 / 0.95 |
+
+- Chosen for Experiment C: lambda_ll 30, lambda_bg 0 (closest to the X-ray multiplication rule, no hue swaps in the samples). Full 12,000-iteration run started as `runs/rwsc/rwsc`; v1 kept as `runs/rwsc/rwsc_v1_paperloss`.
+
+## 2026-10-24: RWSC-Fusion v2 trained; Experiment C started
+- Run `runs/rwsc/rwsc` (lambda_ll 30, otherwise D-018): 12,000 iterations in 50.5 min. Final losses: L_LL 1.002, L_CSD 0.229, recon 0.031.
+- Colour check (`scripts/eval_rwsc_colour.py`): outMAE 6.2 grey levels, inside the item 31.2 from the multiplicative composite, R/G/B ratio 0.97 / 1.05 / 0.96 (v1: 18.8, 39.5, 1.12 / 1.21 / 0.77). Samples `runs/rwsc/rwsc/samples/iter_012000.jpg`: bag colours preserved, items darker and textured like PIDray objects, no hue swaps.
+- Rendering `data/synth/rwsc/` from the same pairing file as B, then Experiment C (`runs/detect/expC_rwsc`).
+
+## 2026-10-24: Experiment C (real + RWSC-Fusion) finished
+- Run: `runs/detect/expC_rwsc` (settings identical to A and B, D-013); 11,650 real + 3,000 RWSC-Fusion composites from `runs/rwsc/rwsc` (L-016), same pairings as B (D-017). Training 94.7 min, evaluation 2.6 min. Best val epoch 46.
+- mAP50-95, A / B / C:
+
+| split | all | knife | wrench | scissors |
+|---|---|---|---|---|
+| val | 0.879 / 0.890 / 0.885 | 0.883 / 0.894 / 0.891 | 0.937 / 0.942 / 0.938 | 0.816 / 0.835 / 0.827 |
+| test_easy | 0.713 / **0.770** / 0.727 | 0.339 / **0.489** / 0.357 | 0.942 / 0.938 / **0.949** | 0.858 / **0.882** / 0.876 |
+| test_hard | 0.752 / **0.777** / 0.760 | 0.535 / **0.587** / 0.538 | 0.910 / 0.916 / **0.920** | 0.811 / **0.829** / 0.823 |
+| test_hidden | 0.598 / **0.625** / 0.600 | 0.288 / **0.352** / 0.314 | 0.938 / **0.947** / 0.927 | 0.568 / **0.577** / 0.558 |
+
+- C mAP50: test_easy 0.835, test_hard 0.881, test_hidden 0.723 (B 0.891 / 0.900 / 0.750). Knife recall: C 0.456 / 0.567 / 0.282, B 0.603 / 0.633 / 0.331.
+- Real test knives predicted as knife (`scripts/knife_confusion.py`), A / B / C: test_easy 440 / 639 / 502 (of 928), test_hard 521 / 548 / 501, test_hidden 168 / 194 / 169.
+- C improves on A, but much less than B. Single seed; run-to-run variation not measured.
+- Tables and charts: `runs/analysis/comparison.md`, `comparison_<metric>.png`.
+
+## 2026-10-24: Synthesis quality measures and figures
+- FID / KID×1000 of item crops (square, 25% context) vs 3,000 real PIDray train crops (1,000 per class), Inception v3 (`runs/analysis/fid_kid.csv`): multiplicative 22.67 / 3.96 ± 0.51; RWSC-Fusion 23.53 / 4.74 ± 0.65. The two are close; no real-vs-real reference measured yet.
+- Background preservation (raw network output vs bag, pixels > 8 px from the item, 300 pairings; `runs/analysis/background_preservation.csv`): RWSC v2 MAE 6.15, PSNR 28.5 dB; v1 (paper losses) MAE 17.98, PSNR 17.6 dB. (In the rendered images these pixels are the original bag anyway, D-018.)
+- Item-pixel HSV means (saturation / value; `runs/analysis/style_comparison.png/.csv`): knives real 162 / 118, multiplicative 119 / 140, RWSC 187 / 173; scissors real 126 / 165, multiplicative 116 / 156, RWSC 170 / 183; wrenches real 113 / 55, multiplicative 143 / 95, RWSC 207 / 123. RWSC items are over-saturated and brighter than real items; multiplicative items are closer.
+- Side-by-side figure (bag / alpha / multiplicative / RWSC): `runs/analysis/synthesis_side_by_side.jpg`. RWSC items look speckled and more saturated (e.g. green scissors).
+
+## 2026-10-24: Experiment D (concatenation ablation) finished; A–D complete
+- Generator `runs/rwsc/concat`: RWSC module replaced by feature concatenation, everything else as C (lambda_ll 30, 12,000 iterations, 40.4 min, 0.41M parameters). Colour check: outMAE 12.2, inside 23.9 from multiplicative, R/G/B 0.97 / 1.05 / 0.98.
+- Detector `runs/detect/expD_concat`: training 95.2 min, evaluation 2.5 min, best val epoch 50.
+- mAP50-95 on test_easy / test_hard / test_hidden:
+
+| exp | all | knife |
+|---|---|---|
+| A real only | 0.713 / 0.752 / 0.598 | 0.339 / 0.535 / 0.288 |
+| B + multiplicative | **0.770 / 0.777 / 0.625** | **0.489 / 0.587 / 0.352** |
+| C + RWSC-Fusion | 0.727 / 0.760 / 0.600 | 0.357 / 0.538 / 0.314 |
+| D + concat ablation | 0.744 / 0.768 / 0.595 | 0.407 / 0.561 / 0.306 |
+
+- D mAP50: 0.855 / 0.888 / 0.729. Real test knives predicted as knife: 542 / 544 / 173 (A 440 / 521 / 168).
+- Synthesis measures, C vs D: FID 23.53 vs 24.72, KID×1000 4.74 vs 6.44, background MAE 6.15 vs 12.32 (PSNR 28.5 vs 21.2 dB). Item saturation/value: knife 187/173 vs 173/157.
+- Reading: the RWSC module gives better image-quality measures than plain concatenation, but this does not translate into better detection; differences between C and D (≤ 0.017) are within what a single seed can resolve. The simple multiplicative TIP is best on every test set.
+- Figure with all methods: `runs/analysis/synthesis_side_by_side.jpg`; tables `runs/analysis/comparison.md`.
+
+## 2026-10-24: Pairing file v2 (item-size fix); B, C, D rerun
+- Fixed L-015 in `make_pairings` and regenerated `data/synth/pairings.csv` (seed 0; 3,000 samples, 1,000 per class, all 44 items, 3,000 distinct backgrounds). Item size now matches the target within ±2% for flipped and unflipped samples. 605 samples hit the 0.4–1.5× zoom limit; because of that, scissors stay below the real median (actual 150 px vs target 168 px; knife 163 vs 163, wrench 174 vs 182).
+- Archived v1: `data/synth/pairings_v1_flipbug.csv`, `data/synth/*_v1/`, `runs/detect/expB_multiplicative_v1`, `expC_rwsc_v1`, `expD_concat_v1`, `runs/analysis_v1/`. The v1 results in the entries above stay valid as a record but are superseded by v2.
+- Re-rendered `data/synth/multiplicative`, `rwsc`, `concat` from the v2 pairings (generators unchanged: `runs/rwsc/rwsc`, `runs/rwsc/concat`). Detector runs B → C → D started (about 5 h).
+
+## 2026-10-25: Experiments B, C, D on pairing file v2 finished
+- Runs (same settings as A, D-013; seed 0): `runs/detect/expB_multiplicative` (train 94.4 min, best val epoch 50), `expC_rwsc` (92.5 min, epoch 49), `expD_concat` (91.8 min, epoch 42); evaluation 2.5 min each. No errors.
+- mAP50-95 on test_easy / test_hard / test_hidden (v1 in brackets, from `runs/analysis_v1/`):
+
+| exp | all | knife |
+|---|---|---|
+| A real only | 0.713 / 0.752 / 0.598 | 0.339 / 0.535 / 0.288 |
+| B + multiplicative | **0.778 / 0.780 / 0.616** (0.770 / 0.777 / 0.625) | **0.521 / 0.588 / 0.341** (0.489 / 0.587 / 0.352) |
+| C + RWSC-Fusion | 0.731 / 0.760 / 0.599 (0.727 / 0.760 / 0.600) | 0.384 / 0.538 / 0.319 (0.357 / 0.538 / 0.314) |
+| D + concat ablation | 0.752 / 0.776 / 0.611 (0.744 / 0.768 / 0.595) | 0.421 / 0.580 / 0.335 (0.407 / 0.561 / 0.306) |
+
+- mAP50 test_easy / hard / hidden: A 0.827 / 0.877 / 0.727, B 0.898 / 0.901 / 0.743, C 0.839 / 0.876 / 0.721, D 0.864 / 0.895 / 0.750. (Corrected 2026-10-28: this line first listed the precision values by mistake.)
+- Precision test_easy / hard / hidden: A 0.799 / 0.896 / 0.808, B 0.863 / 0.935 / 0.870, C 0.813 / 0.929 / 0.871, D 0.831 / 0.939 / 0.881.
+- Val mAP50-95: A 0.879, B 0.894, C 0.891, D 0.891.
+- Real test_easy knives (928) predicted as knife / scissors / missed (`scripts/knife_confusion.py`): A 440 / 112 / 375, B 652 / 48 / 228, C 508 / 40 / 380, D 548 / 77 / 302.
+- Scissors on test_hidden drop below A for all three (B −0.006, C −0.031, D −0.016 mAP50-95); C recall on test_hidden falls 0.693 → 0.662.
+- v1 → v2 changes are between −0.011 and +0.032 for the overall and knife numbers above, and between −0.030 and +0.032 over all per-class test numbers (corrected 2026-10-28; first logged as −0.010 to +0.032); they go both ways. This is a rough indication of how much single runs move; ranking B > D > C now holds on every test set (in v1, D was below C on test_hidden).
+- Synthesis measures on v2 sets (`runs/analysis/`): FID / KID×1000 multiplicative 22.69 / 3.84, RWSC 23.60 / 4.72, concat 24.69 / 6.35; background MAE / PSNR outside the item RWSC 6.11 / 28.5 dB, concat 12.18 / 21.3 dB; knife saturation / value real 162 / 118, multiplicative 117 / 143, RWSC 187 / 176, concat 171 / 160. Essentially unchanged from v1. Figure regenerated: `runs/analysis/synthesis_side_by_side.jpg`.
+- Conclusions unchanged: synthetic data helps mainly knives; multiplicative TIP is best; the RWSC module improves image measures over concat but not detection (L-015 resolved, L-016).
+
+## 2026-10-28: Project summaries and report/presentation assets
+- `summaries/` (12 files): project, repository structure, code and scripts, data, implementation, decisions, results, interpretation, limitations, history, reproduction commands, open items; `summaries/results/` holds copies of the comparison tables, FID/KID, background and style CSVs and the four run summaries.
+- `scripts/make_report_assets.py` → `report_assets/` (421 files, about 68 MB; captions in `report_assets/README.md`). New figures not made before:
+  - before/after images for every method: 15 samples (5 per class, spread over overlap density), full and zoomed, plus individual files;
+  - the same item in four bags; contact sheets per method with labels; synthesis-protocol statistics;
+  - item size real vs synthetic; PIDray examples with ground truth; background bag regions; excluded scans;
+  - smoothed RWSC loss curves; loss-variant and background-preservation charts;
+  - overlaid A–D training/validation curves; detector augmentation illustration;
+  - overall and per-class bar charts, delta-vs-A heatmap, knife-confusion chart, FID/KID and FID-vs-gain, v1-vs-v2;
+  - qualitative A–D detections on real test knives.
+- Tables in md/csv/png (`report_assets/09_tables/`).
+- Qualitative counts (`report_assets/08_qualitative_detections/LEGEND.txt`): 376 test images with a knife that A misses or misclassifies and B detects; 644 with a knife that none of A–D detects.
+- Corrections to the 2026-10-25 entry: the "mAP50" line had listed precision values; the v1 → v2 change range was stated too narrowly. Both are fixed in place and marked.
