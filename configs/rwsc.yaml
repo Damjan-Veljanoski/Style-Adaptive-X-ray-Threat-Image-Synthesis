@@ -1,0 +1,16 @@
+# RWSC-Fusion training (D-018). Unsupervised: no ground-truth fused images exist.
+fusion: rwsc          # rwsc = region-wise style control (experiment C); concat = ablation (experiment D)
+channels: 64          # encoder/fusion feature channels
+mid_channels: 32      # channels entering the encoder's EA-Dense block
+crop: 256             # paper resolution (256 x 256)
+batch: 8
+iterations: 12000     # 96,000 random (item, bag) triplets; the paper used 12,000 groups
+lr: 0.0001
+seed: 0
+amp: true             # bf16 autocast for the network (losses in fp32); about 1.9x faster on the RTX 5070
+workers: 6
+sample_every: 1000    # save a sample grid every N iterations
+w1: 1.0               # luminance-loss exponents; w1 + w2 = 2 as in the paper (fixed, not estimated)
+w2: 1.0
+lambda_ll: 30.0       # weight of the luminance loss; the paper's sum (1.0) lets the network recolour items and bag (L-016)
+lambda_bg: 0.0        # optional L1 to the bag outside the item (not in the paper); 0 = off
