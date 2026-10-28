@@ -1,0 +1,233 @@
+"""Threat image projection: place lab item cutouts into PIDray bags (D-017).
+
+The *pairing file* fixes every random choice (background, item, rotation, flip, scale,
+position), so experiments B, C and D insert exactly the same items at the same places;
+only the blending method differs (D-006).
+
+Blending methods (all at the bag's native resolution, mask feathered by ~1 px, D-008):
+    multiplicative   out = bag * item / 255 inside the mask. X-ray transmission multiplies for
+                     stacked objects (I = I0 exp(-mu h), RWSC-Fusion Eq. 4), so white item pixels
+                     (full transmission) are neutral. Experiment B.
+    alpha            out = item inside the mask: naive copy-paste, for figures only.
+    rwsc / concat    learned fusion, see xray_tip.rwsc (experiments C and D).
+"""
+from __future__ import annotations
+
+import csv
+import math
+import random
+from dataclasses import dataclass
+from pathlib import Path
+
+import cv2
+import numpy as np
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[2]
+CLASSES = ["knife", "wrench", "scissors"]
+
+
+# ----------------------------------------------------------------------------- inputs
+
+@dataclass
+class Item:
+    instance_id: str
+    cls: str
+    image: np.ndarray  # BGR crop, white outside the mask
+    mask: np.ndarray   # uint8 0/1, same size
+
+
+def load_items(lab_dir: Path = ROOT / "data" / "lab") -> list[Item]:
+    """All hand-labelled lab items (D-016)."""
+    items = []
+    for _, r in pd.read_csv(lab_dir / "instances.csv").iterrows():
+        img = cv2.imread(str(lab_dir / r.cutout))
+        m = (cv2.imread(str(lab_dir / r.cutout_mask), 0) > 0).astype(np.uint8)
+        items.append(Item(r.instance_id, r["class"], img, m))
+    return items
+
+
+def bag_mask(bag: np.ndarray) -> np.ndarray:
+    """Region covered by the bag and its contents, used for placement.
+
+    PIDray backgrounds carry fine speckle noise, so it is median-filtered away before
+    thresholding; otherwise the speckle joins into one region covering the whole image."""
+    disk = lambda r: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (r, r))  # noqa: E731
+    g = cv2.medianBlur(cv2.cvtColor(bag, cv2.COLOR_BGR2GRAY), 5)
+    m = cv2.morphologyEx((g < 225).astype(np.uint8), cv2.MORPH_OPEN, disk(5))
+    m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, disk(31))
+    n, lab, st, _ = cv2.connectedComponentsWithStats(m)
+    if n <= 1:
+        return np.ones_like(m)
+    m = (lab == 1 + int(np.argmax(st[1:, cv2.CC_STAT_AREA]))).astype(np.uint8)
+    cnts, _ = cv2.findContours(m, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    cv2.drawContours(m, cnts, -1, 1, -1)  # fill holes
+    return cv2.dilate(m, disk(31))  # include the bag's faint outer layers (~15 px)
+
+
+def real_long_sides(labels_dir: Path, img_dir: Path) -> dict[str, np.ndarray]:
+    """Long side (pixels) of the real PIDray training boxes per class: the target size distribution."""
+    out = {c: [] for c in CLASSES}
+    for lp in sorted(labels_dir.glob("*.txt")):
+        lines = [l for l in lp.read_text().split("\n") if l.strip()]
+        if not lines:
+            continue
+        h, w = cv2.imread(str(img_dir / f"{lp.stem}.png"), cv2.IMREAD_GRAYSCALE).shape
+        for line in lines:
+            c, _, _, bw, bh = line.split()
+            out[CLASSES[int(c)]].append(max(float(bw) * w, float(bh) * h))
+    return {c: np.array(v) for c, v in out.items()}
+
+
+# ----------------------------------------------------------------------------- geometry
+
+def transform_item(item: Item, angle: float, flip: bool, scale: float) -> tuple[np.ndarray, np.ndarray]:
+    """Flip, scale (area interpolation when shrinking) and rotate an item. Returns (image, alpha in [0,1])."""
+    img, m = item.image, item.mask.astype(np.float32)
+    if flip:
+        img, m = img[:, ::-1].copy(), m[:, ::-1].copy()
+    interp = cv2.INTER_AREA if scale < 1 else cv2.INTER_LINEAR
+    img = cv2.resize(img, None, fx=scale, fy=scale, interpolation=interp)
+    m = cv2.resize(m, (img.shape[1], img.shape[0]), interpolation=cv2.INTER_LINEAR)
+    h, w = m.shape
+    diag = int(math.ceil(math.hypot(h, w))) + 4
+    M = cv2.getRotationMatrix2D((w / 2, h / 2), angle, 1.0)
+    M[0, 2] += (diag - w) / 2
+    M[1, 2] += (diag - h) / 2
+    img = cv2.warpAffine(img, M, (diag, diag), flags=cv2.INTER_LINEAR, borderValue=(255, 255, 255))
+    m = cv2.warpAffine(m, M, (diag, diag), flags=cv2.INTER_LINEAR, borderValue=0)
+    ys, xs = np.nonzero(m > 0.5)
+    pad = 3
+    y0, x0 = max(ys.min() - pad, 0), max(xs.min() - pad, 0)
+    img, m = img[y0:ys.max() + 1 + pad, x0:xs.max() + 1 + pad], m[y0:ys.max() + 1 + pad, x0:xs.max() + 1 + pad]
+    binary = (m > 0.5).astype(np.float32)
+    a = cv2.GaussianBlur(binary, (0, 0), 0.7)  # ~1 px feathered edge (D-008)
+    a = np.where(binary > 0, np.maximum(a, 0.5), np.where(a > 0.25, a, 0))
+    return img, np.clip(a, 0, 1).astype(np.float32)
+
+
+def rotated_long_side(item: Item, angle: float, flip: bool = False) -> float:
+    """Long side of the item's mask box after transform_item (before scaling). Mirrors first if `flip`
+    (ignoring the flip gave +-11% size errors in the v1 pairing file, L-015)."""
+    ys, xs = np.nonzero(item.mask)
+    if flip:
+        xs = -xs
+    pts = np.stack([xs, ys], 1).astype(np.float32)
+    t = math.radians(angle)
+    rot = pts @ np.array([[math.cos(t), -math.sin(t)], [math.sin(t), math.cos(t)]], np.float32)
+    return float(max(np.ptp(rot[:, 0]), np.ptp(rot[:, 1]))) + 1
+
+
+# ----------------------------------------------------------------------------- pairing file
+
+PAIR_FIELDS = ["sample_id", "background", "instance_id", "cls", "angle", "flip", "scale", "x0", "y0",
+               "target_long_side"]
+
+
+def make_pairings(items: list[Item], backgrounds: list[str], n_per_class: int, size_dist: dict[str, np.ndarray],
+                  seed: int = 0, scale_range: tuple[float, float] = (0.4, 1.5), min_inside: float = 0.9,
+                  max_tries: int = 60) -> list[dict]:
+    """One item per image, class-balanced, each background used at most once, items cycled evenly."""
+    rng = random.Random(seed)
+    bgs = list(backgrounds)
+    rng.shuffle(bgs)
+    by_cls = {c: [it for it in items if it.cls == c] for c in CLASSES}
+    order = [c for c in CLASSES for _ in range(n_per_class)]
+    rng.shuffle(order)
+    next_item = {c: 0 for c in CLASSES}
+    for c in CLASSES:
+        rng.shuffle(by_cls[c])
+    rows, bg_i = [], 0
+    for k, cls in enumerate(order):
+        it = by_cls[cls][next_item[cls] % len(by_cls[cls])]  # every item used about equally often
+        next_item[cls] += 1
+        while True:
+            bg_path = bgs[bg_i]
+            bg_i += 1
+            bm = bag_mask(cv2.imread(bg_path))
+            angle, flip = rng.uniform(0, 360), rng.random() < 0.5
+            target = float(rng.choice(size_dist[cls]))
+            scale = min(max(target / rotated_long_side(it, angle, flip), scale_range[0]), scale_range[1])
+            _, a = transform_item(it, angle, flip, scale)
+            (h, w), (H, W) = a.shape, bm.shape
+            if h >= H or w >= W:
+                continue
+            area = max(int((a > 0.5).sum()), 1)
+            for _ in range(max_tries):
+                x0, y0 = rng.randrange(0, W - w), rng.randrange(0, H - h)
+                if (bm[y0:y0 + h, x0:x0 + w] * (a > 0.5)).sum() / area >= min_inside:
+                    break
+            else:
+                continue
+            break
+        rows.append({"sample_id": f"syn_{k:05d}", "background": bg_path, "instance_id": it.instance_id,
+                     "cls": cls, "angle": round(angle, 3), "flip": int(flip), "scale": round(scale, 5),
+                     "x0": x0, "y0": y0, "target_long_side": round(target, 1)})
+    return rows
+
+
+def save_pairings(rows: list[dict], path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "w", newline="", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, fieldnames=PAIR_FIELDS)
+        w.writeheader()
+        w.writerows(rows)
+
+
+def load_pairings(path: Path) -> list[dict]:
+    with open(path, newline="", encoding="utf-8") as fh:
+        rows = list(csv.DictReader(fh))
+    for r in rows:
+        r["angle"], r["scale"] = float(r["angle"]), float(r["scale"])
+        r["flip"], r["x0"], r["y0"] = int(r["flip"]), int(r["x0"]), int(r["y0"])
+    return rows
+
+
+# ----------------------------------------------------------------------------- compositing
+
+def place(pair: dict, items_by_id: dict[str, Item]):
+    """Bag, item canvas (white outside the item), alpha canvas and pixel box (x0, y0, x1, y1)."""
+    bag = cv2.imread(pair["background"])
+    img, a = transform_item(items_by_id[pair["instance_id"]], pair["angle"], bool(pair["flip"]), pair["scale"])
+    H, W = bag.shape[:2]
+    h, w = a.shape
+    x0, y0 = pair["x0"], pair["y0"]
+    item_canvas = np.full_like(bag, 255)
+    alpha = np.zeros((H, W), np.float32)
+    item_canvas[y0:y0 + h, x0:x0 + w] = img
+    alpha[y0:y0 + h, x0:x0 + w] = a
+    ys, xs = np.nonzero(alpha >= 0.5)
+    return bag, item_canvas, alpha, (int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1)
+
+
+def blend(bag: np.ndarray, item: np.ndarray, alpha: np.ndarray, method: str) -> np.ndarray:
+    b, f, a = bag.astype(np.float32), item.astype(np.float32), alpha[..., None]
+    if method == "multiplicative":
+        inside = b * f / 255.0
+    elif method == "alpha":
+        inside = f
+    else:
+        raise ValueError(method)
+    return np.clip(b * (1 - a) + inside * a, 0, 255).round().astype(np.uint8)
+
+
+def yolo_line(cls: str, box: tuple[int, int, int, int], W: int, H: int) -> str:
+    x0, y0, x1, y1 = box
+    return (f"{CLASSES.index(cls)} {(x0 + x1) / 2 / W:.6f} {(y0 + y1) / 2 / H:.6f} "
+            f"{(x1 - x0) / W:.6f} {(y1 - y0) / H:.6f}")
+
+
+def overlap_density(bag: np.ndarray, alpha: np.ndarray) -> float:
+    """Mean bag darkness under the item: 0 = over empty bag, 1 = over very dense contents."""
+    g = cv2.cvtColor(bag, cv2.COLOR_BGR2GRAY).astype(np.float32) / 255.0
+    return float(1.0 - g[alpha >= 0.5].mean())
+
+
+def write_dataset(out_dir: Path, real_yolo_dir: Path) -> Path:
+    """data.yaml training on real PIDray train + this synthetic set; val stays real."""
+    names = "\n".join(f"  {i}: {c}" for i, c in enumerate(CLASSES))
+    p = out_dir / "data.yaml"
+    p.write_text(f"path: {real_yolo_dir.resolve().as_posix()}\n"
+                 f"train:\n  - images/train\n  - {(out_dir / 'images').resolve().as_posix()}\n"
+                 f"val: images/val\nnames:\n{names}\n")
+    return p

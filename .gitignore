@@ -222,3 +222,6 @@ pidray/
 data/pidray_yolo/
 runs/
 *.pt
+
+# Synthetic image sets (regenerate with scripts/make_synthetic.py)
+data/synth/*/

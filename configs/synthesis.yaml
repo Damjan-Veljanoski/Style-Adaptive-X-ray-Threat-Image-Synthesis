@@ -1,0 +1,10 @@
+# Synthesis protocol (D-017). The pairing file generated from these settings is shared by
+# experiments B, C and D, so they insert the same items at the same places (D-006).
+seed: 0
+n_per_class: 1000          # 3,000 synthetic images, one item per image, class-balanced
+scale_range: [0.4, 1.5]    # item long side matched to real PIDray boxes of the same class, within this zoom range
+min_inside: 0.9            # at least 90% of the item lies on the bag/contents region
+pairings: data/synth/pairings.csv
+real_yolo_dir: data/pidray_yolo
+# Items: all hand-labelled lab items (D-016). Backgrounds: PIDray train-split images with none
+# of our classes, excluding the negatives already used as real training images (D-005).
