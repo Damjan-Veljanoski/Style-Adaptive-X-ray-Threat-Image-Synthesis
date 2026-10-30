@@ -32,7 +32,7 @@ All experiments, figures and analysis done by 2026-10-26; 2026-10-27 is for the 
 | Scanner-style comparison figure (lab vs PIDray colors) | Member 1 | done (`runs/analysis/style_comparison.png`) |
 | Experiment B (real + simple composites) *(nice to have)* | Member 2/3 | done (`runs/detect/expB_multiplicative`) |
 | RWSC-Fusion first fused samples *(nice to have)* | Member 2 | done (`runs/rwsc/rwsc/samples/`, `runs/analysis/synthesis_side_by_side.jpg`) |
-| Midterm report and slides | All | report draft with v2 numbers (`docs/report/midterm_report_draft.md`), all figures and tables in `report_assets/`; slides by the team |
+| Midterm report and slides | All | report done 2026-10-30 (`docs/report/midterm_report.docx/.pdf`, 6 pages, IEEE two-column, authors filled in); slides done 2026-10-30 (`docs/presentation/xray_tip_presentation.pptx`, 41 slides; 15-slide talk version `docs/presentation/xray_tip_presentation_short.pptx`) |
 
 ## Milestones: final (due 2026-11-25)
 
@@ -248,3 +248,33 @@ All experiments, figures and analysis done by 2026-10-26; 2026-10-27 is for the 
 - Tables in md/csv/png (`report_assets/09_tables/`).
 - Qualitative counts (`report_assets/08_qualitative_detections/LEGEND.txt`): 376 test images with a knife that A misses or misclassifies and B detects; 644 with a knife that none of A–D detects.
 - Corrections to the 2026-10-25 entry: the "mAP50" line had listed precision values; the v1 → v2 change range was stated too narrowly. Both are fixed in place and marked.
+
+## 2026-10-30: Midterm progress report written
+- `scripts/make_midterm_report.py` → `docs/report/midterm_report.docx` (2.5 MB); `--pdf` also exports `midterm_report.pdf` through Microsoft Word. 6 pages, IEEE conference layout (US Letter, Times 10 pt, two 3.5 in columns), 6 figures, 8 tables, 9 references.
+- Sections: introduction, related work, data, method (synthesis protocol, multiplicative TIP, RWSC-Fusion, concat ablation, detector), results (loss-weight fix, synthesis quality, detection, knife gap, run-to-run variation), discussion, status against the brief's requirements, limitations, plan to the final report.
+- All numbers are the v2 single-seed results above and `report_assets/09_tables/`; figures from `report_assets/`. One new figure is built in the script: RWSC samples with the paper's loss weights vs λ_LL = 30 on the same six held-out triplets (L-016). The knife-confusion chart is given as a table because it is unreadable at column width.
+- Author names and affiliation are placeholders (`[Author 1]` etc.) for the team to fill in.
+- Update 2026-10-30: authors (Mohammad Mohammad 100069919, Osama Hussein 100069874, Damjan Veljanoski 100070132) and affiliation (College of Computing and Mathematical Sciences, Khalifa University) filled in via `AUTHORS` / `AFFILIATION` in `scripts/make_midterm_report.py`; report rebuilt, still 6 pages.
+- Update 2026-10-30: course corrected to COSC 635 (Deep Learning System Design) in the report, `AGENTS.md`, `docs/project_overview.md`, `summaries/01_project.md` and `src/xray_tip/__init__.py` (previously given as ECCE 735 Advanced Computer Vision Paradigms). The brief's filename is unchanged. `docs/presentation/xray_tip_presentation.pptx` still says ECCE 735 (slide 1, layout footer, file properties).
+- Added `python-docx==1.2.0` to `environment.yml`. Supersedes `docs/report/midterm_report_draft.md`.
+
+## 2026-10-30: Presentation slides made
+- `docs/presentation/xray_tip_presentation.pptx` (41 slides, 16:9, about 11 MB), with speaker notes on every slide. Built with pptxgenjs from `report_assets/` figures; formulas rendered with matplotlib mathtext. Checked by opening and exporting every slide in Microsoft PowerPoint.
+- Sections: title and team; problem, TIP idea, why copy-paste fails, research question and A–D plan; dataset (lab scans, PIDray splits, the three classes, excluded scans); pipeline step by step (hand-labelling, cutouts, bag region, pairing file, multiplicative TIP, scanner style gap, RWSC-Fusion architecture, RWSC vs concat code, losses, λ_LL = 30 fix, synthesis results and quality); experiments (detector setup, metrics, one slide each for A–D, side-by-side, per class and knife confusion, qualitative, knife distribution shift, key findings); limitations (data; method and evaluation); future work.
+- Code excerpts are shortened from `scripts/build_lab_library.py`, `src/xray_tip/synthesis.py` and `src/xray_tip/rwsc.py`. All numbers are the v2 single-seed results above.
+- The generator script is not in the repository (it needs Node.js and pptxgenjs, which are not in `environment.yml`).
+- Update 2026-10-30: 15-slide talk version `docs/presentation/xray_tip_presentation_short.pptx` (about 7 MB); the 41-slide deck is kept unchanged as the backup.
+  - Slides: title; problem and idea; dataset; pipeline overview; steps 1–3; step 4 placement; step 5a multiplicative (B); step 5b RWSC-Fusion (C) and concat ablation (D); losses and λ_LL = 30; synthesis results; detector setup; results A–D; knives; limitations and future work; key findings and questions.
+  - Formulas kept: multiplicative blending, plus the RWSC-Fusion paper's edge attention, γ/β modulation, L_LL, L_CSD, L_rec and total loss. The mAP, IoU, AP, FID, scale, YOLO-label and feathering formulas are dropped.
+  - Internal D-/L- IDs removed from slides and speaker notes. This includes a "D-008" label inside `report_assets/06_detector_training/detector_augmentation_examples.jpg`: the deck uses a relabelled copy, and the asset itself is unchanged.
+  - Course shown as COSC 635. The 41-slide deck still says ECCE 735.
+  - Checked by exporting every slide from PowerPoint.
+
+## 2026-10-30: Team and demo notebook sets
+- `notebooks/team/` (14 notebooks, 00–13): all project code in pipeline order (overview/configs, lab library, PIDray conversion, synthesis protocol, RWSC-Fusion model, RWSC training + colour check, rendering, synthesis quality, detector + Experiment A, B–D, comparison, report figures, midterm report, archive of the unused automatic masks). Each function is preceded by a markdown explanation linked to the D-/L-entries.
+  - Code cells are copied from `src/` and `scripts/` at generation time by `scripts/make_team_notebooks.py` (helpers in `scripts/nbgen.py`, `ast`-based), so they cannot drift from the source. The generator fails if any top-level function or class in `src/` or `scripts/` is not shown.
+  - Slow or file-overwriting steps are off by default. With the defaults, outputs go only to `runs/notebooks/`, `runs/rwsc/nb_smoke/` (20-iteration RWSC smoke test) and `data/synth/nb_demo_*/` (6-image demo renders), all git-ignored.
+  - Checked: `python scripts/make_team_notebooks.py --check` ran all 14 top to bottom without errors (outputs not saved); tracked files unchanged afterwards.
+- `notebooks/demo/` (7 notebooks, 00–06): short one-example demos for presenting (whole pipeline on one sample; lab items; PIDray; synthesis; RWSC vs concat; detectors A–D on one real test image; results tables). They import the real code and write nothing. Generated and run with `python scripts/make_demo_notebooks.py --execute`; saved outputs included (7.4 MB). Metric tables shown match `summaries/07_results.md`.
+  - Demo 00 and 05 default to `xray_easy06541.png` (test_easy), a knife that A misses and B, C and D detect, found by demo 05's search (seed 0). It is a picked example, labelled as such in the notebooks.
+- `notebooks/exp_A_real_only.ipynb` is kept unchanged; its content is duplicated in team notebook 08.
