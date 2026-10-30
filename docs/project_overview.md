@@ -1,6 +1,6 @@
 # Project overview: Style-Adaptive X-ray Threat Image Synthesis
 
-ECCE 735 (Advanced Computer Vision Paradigms), Fall 2026, Project 3. Three-person team.
+COSC 635 (Deep Learning System Design), Fall 2026, Project 3. Three-person team.
 Midterm report and presentation: **2026-10-28**. Final deliverables: **2026-11-25**.
 
 **In one sentence:** we scanned threat items on their own, paste them into thousands of real baggage X-rays with a learned, style-adaptive fusion network, and test whether those generated images make a detector better at finding real threats in real bags.

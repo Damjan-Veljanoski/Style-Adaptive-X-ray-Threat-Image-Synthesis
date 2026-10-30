@@ -21,6 +21,7 @@ dependencies:
       - numpy
       - pandas
       - tabulate==0.10.0
+      - python-docx==1.2.0
       - matplotlib
       - pyyaml
       - tqdm

@@ -2,7 +2,7 @@
 
 ## Course and deliverables
 
-- **Course:** ECCE 735 (Advanced Computer Vision Paradigms), Fall 2026.
+- **Course:** COSC 635 (Deep Learning System Design), Fall 2026.
 - **Project:** Project 3, *Style-Adaptive X-ray Threat Image Synthesis*.
 - **Team:** three people. Planned roles:
   - Member 1: data.

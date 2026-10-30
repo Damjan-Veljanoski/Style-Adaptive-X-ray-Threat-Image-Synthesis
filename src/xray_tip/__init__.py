@@ -1,1 +1,1 @@
-"""Style-adaptive X-ray threat image synthesis (ECCE 735, Project 3)."""
+"""Style-adaptive X-ray threat image synthesis (COSC 635, Project 3)."""
