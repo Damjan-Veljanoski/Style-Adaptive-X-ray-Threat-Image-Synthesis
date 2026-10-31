@@ -225,3 +225,6 @@ runs/
 
 # Synthetic image sets (regenerate with scripts/make_synthetic.py)
 data/synth/*/
+
+# Explainer videos (local only)
+video/
