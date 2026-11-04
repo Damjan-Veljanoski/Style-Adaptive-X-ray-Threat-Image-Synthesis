@@ -89,7 +89,7 @@ total   = λ_LL · L_LL + L_CSD + L_recon (+ λ_bg · L1 to the bag > 3 px outsi
 
 - **Cause:** L_CSD is built from HSV saturation and correlations, so it is blind to hue. It strongly preferred the network's output (0.14) over the physically correct composite (0.43).
 - **Why L_LL didn't stop it:** with fixed exponents L_LL barely separated correct from swapped colours (1.089 vs 1.178).
-- **Choice:** five 1,500-iteration variants were tested (see 07). λ_LL = 30 was chosen because it was closest to the multiplicative rule and had no hue swaps.
+- **Choice:** four 1,500-iteration variants were tested (see 07). λ_LL = 30 was chosen because it was closest to the multiplicative rule and had no hue swaps.
 - **Status:** this is a deviation from the paper, still pending team confirmation.
 
 **Training (`scripts/train_rwsc.py`, `configs/rwsc.yaml`).**
@@ -139,4 +139,4 @@ Training took 76.5 min for A (11,650 images) and 92–95 min for B, C and D (14,
 - **FID / KID.** Inception v3 features of square item crops with 25% context. The 3,000 synthetic crops are compared with 3,000 real PIDray **train** crops (1,000 per class). KID uses 50 subsets of 500. There is no real-vs-real reference value yet.
 - **Background preservation.** The raw network output against the bag, on pixels more than 8 px from the item, over 300 pairings: MAE in grey levels and PSNR. In the rendered images these pixels are the original bag anyway, so this measures the network itself.
 - **Style.** Mean HSV hue, saturation and value on item pixels: lab items, real PIDray items (300 per class), and the synthetic sets.
-- **Colour fidelity** (`eval_rwsc_colour.py`). 48 held-out random triplets (seed 999), with three measures: outMAE (more than 3 px outside the item, against the bag), inMAE against the multiplicative composite, and the per-channel ratio to multiplicative inside the item.
+- **Colour fidelity** (`eval_rwsc_colour.py`). 48 random triplets (seed 999; new combinations from the same item and background pools as training), with three measures: outMAE (more than 3 px outside the item, against the bag), inMAE against the multiplicative composite, and the per-channel ratio to multiplicative inside the item.

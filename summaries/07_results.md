@@ -89,10 +89,10 @@ These counts use a score threshold, so they differ from Experiment A's confusion
 | scissors | 45 / 224 | 126 / 165 | 111 / 162 | 165 / 188 | 149 / 172 |
 
 - RWSC and concat items are **over-saturated** compared with real items, and all synthetic items are brighter.
-- Multiplicative items are closest to real in saturation for knife and scissors.
+- Multiplicative items are closest to real in value for all three classes and in saturation for wrench and scissors. For knives they undershoot (117 vs 162 real), and concat is closer in saturation (171).
 - Visual comparison: `report_assets/03_synthesis_before_after/before_after_overview_zoom.jpg`. RWSC items look speckled and over-saturated, for example green scissors.
 
-## 7.6 RWSC-Fusion training and loss variants (`scripts/eval_rwsc_colour.py`, 48 held-out triplets)
+## 7.6 RWSC-Fusion training and loss variants (`scripts/eval_rwsc_colour.py`, 48 random triplets)
 
 **Final training runs** (12,000 iterations):
 

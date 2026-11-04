@@ -1,4 +1,4 @@
-# RWSC-Fusion loss variants (colour check, 48 held-out triplets)
+# RWSC-Fusion loss variants (colour check, 48 random triplets)
 
 | variant                  | outMAE   | inMAE_vs_mult   | R_ratio   | G_ratio   | B_ratio   |
 |:-------------------------|:---------|:----------------|:----------|:----------|:----------|

@@ -18,7 +18,7 @@ Almost all of the gain comes from **knives**, the class where the real training 
 
 The ranking **B > D > C** holds on all three test sets in v2.
 
-- **B (multiplicative TIP)** is the simplest method and has no learned parameters. It gives the largest gains: +0.065 / +0.028 / +0.018, and knife +0.183 on test_easy. It also has the best FID/KID (22.7 / 3.8) and item saturation closest to real items.
+- **B (multiplicative TIP)** is the simplest method and has no learned parameters. It gives the largest gains: +0.065 / +0.028 / +0.018, and knife +0.183 on test_easy. It also has the best FID/KID (22.7 / 3.8) and item brightness closest to real items in all three classes.
 - **C (our RWSC-Fusion)** gives the smallest gains: +0.018 / +0.007 / +0.001.
 - **D (RWSC with the style module replaced by concatenation)** sits in between: +0.040 / +0.023 / +0.013.
 
@@ -26,7 +26,7 @@ The ranking **B > D > C** holds on all three test sets in v2.
 
 1. **Physics.** Multiplying transmissions is how X-ray images of stacked objects form, so the composite's item and overlap regions follow the right rule. Neither fusion network matches it exactly. Both push items to over-saturated colours: knife saturation is 187 for RWSC and 171 for concat, against 162 for real and 117 for multiplicative.
 2. **Texture fidelity.** The networks add speckle and texture inside the item (`report_assets/03_synthesis_before_after/before_after_overview_zoom.jpg`). The detector may learn these as cues that don't exist in real images, or the item's true outline gets blurred.
-3. **Small training budget.** Our reimplementation was trained on 44 items and 96,000 crops for about 50 minutes, a tiny fraction of the paper's data (L-013). It also needed a loss-weight change to stop recolouring (L-016). This is a test of *our reimplementation*, not of the authors' model.
+3. **Less varied training items.** Our reimplementation was trained on 96,000 random triplets for about 50 minutes. That is not fewer samples than the paper's 12,000 groups, but its 44 items are views of few objects in three classes (the paper has 60 items of 15 categories), items and bags come from different scanners, and the paper gives no training length to compare (L-013). It also needed a loss-weight change to stop recolouring (L-016). This is a test of *our reimplementation*, not of the authors' model.
 
 ## 8.3 Does the RWSC module matter? (C vs D: the ablation)
 

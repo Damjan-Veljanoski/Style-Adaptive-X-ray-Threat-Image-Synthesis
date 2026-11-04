@@ -602,7 +602,7 @@ def sec_rwsc() -> None:
         ax.set_title(t, fontsize=10)
         ax.grid(axis="y", visible=False)
     axes[1].set_yticklabels([])
-    fig.suptitle("RWSC-Fusion loss variants: colour fidelity on 48 held-out triplets (lower is better)", fontweight="bold")
+    fig.suptitle("RWSC-Fusion loss variants: colour fidelity on 48 random triplets (lower is better)", fontweight="bold")
     fig.tight_layout()
     save(fig, o / "loss_variants_colour_fidelity.png")
     fig, ax = plt.subplots(figsize=(9, 3.4))
@@ -616,7 +616,7 @@ def sec_rwsc() -> None:
     ax.set_title("Per-channel colour inside the item relative to multiplicative TIP (1.0 = same colour)")
     ax.legend(ncol=3)
     save(fig, o / "loss_variants_channel_ratios.png")
-    write_table(var, "rwsc_loss_variants", "RWSC-Fusion loss variants (colour check, 48 held-out triplets)")
+    write_table(var, "rwsc_loss_variants", "RWSC-Fusion loss variants (colour check, 48 random triplets)")
     # background preservation
     bp = pd.concat([pd.read_csv(ROOT / "runs" / "analysis_v1" / "background_preservation.csv").query("model == 'rwsc_v1_paperloss'"),
                     pd.read_csv(ROOT / "runs" / "analysis" / "background_preservation.csv")])

@@ -134,7 +134,7 @@ The old automatic colour-threshold masks. **Not used any more** (D-016); kept fo
 | `analyze_synthesis.py background` | Background preservation of a fusion network: MAE and PSNR more than 8 px outside the item, 300 pairings. Appends to `background_preservation.csv`. | `... background --weights runs/rwsc/rwsc/weights/last.pt --name rwsc_v2` |
 | `analyze_synthesis.py panel` | Side-by-side figure (bag, alpha, multiplicative, RWSC, concat) | `... panel --weights runs/rwsc/rwsc/weights/last.pt --concat runs/rwsc/concat/weights/last.pt` |
 | `make_report_assets.py` | Builds `report_assets/`: pipeline diagrams, data figures, before/after synthesis examples, RWSC and detector training curves, result charts, qualitative detections, tables (md/csv/png). Read-only on runs and data. | `python scripts/make_report_assets.py [section ...]` |
-| `eval_rwsc_colour.py` | Colour fidelity of fusion checkpoints on 48 held-out triplets (seed 999): outMAE, inMAE against multiplicative, R/G/B ratios, L_LL, L_CSD | `python scripts/eval_rwsc_colour.py runs/rwsc/rwsc/weights/last.pt` |
+| `eval_rwsc_colour.py` | Colour fidelity of fusion checkpoints on 48 random triplets (seed 999; new seed, same item and bag pools as training): outMAE, inMAE against multiplicative, R/G/B ratios, L_LL, L_CSD | `python scripts/eval_rwsc_colour.py runs/rwsc/rwsc/weights/last.pt` |
 
 ## Configs
 

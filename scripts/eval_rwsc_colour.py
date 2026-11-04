@@ -1,4 +1,5 @@
-"""Colour fidelity of trained fusion networks on 48 held-out random triplets (dataset seed 999).
+"""Colour fidelity of trained fusion networks on 48 random triplets (dataset seed 999): new combinations
+from the same item and background pools as training.
 
 Prints, per checkpoint: mean absolute difference to the bag more than 3 px outside the item (outMAE), to the
 multiplicative composite inside the item (inMAE-vs-mult), per-channel mean ratio to the multiplicative composite

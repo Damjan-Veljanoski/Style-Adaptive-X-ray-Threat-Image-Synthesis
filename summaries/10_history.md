@@ -38,7 +38,7 @@ Details for each step are in `docs/progress.md`.
    - Also fixed: a Windows data-loader pickling error.
    - Training was sped up from 0.47 to 0.26 s per iteration with bf16.
 5. **RWSC v1 recoloured the images** when trained with the paper's loss weights (blue to red/orange). Diagnosis: L_CSD is hue-blind and dominates (L-016).
-   - Five short variants were tested, and λ_LL = 30 was chosen.
+   - Four short variants were tested, and λ_LL = 30 was chosen.
    - RWSC v2 was trained in 50.5 min.
 6. **Experiment C, v1:** test_easy 0.727.
 7. **Synthesis measures:** FID/KID, background preservation, colour statistics and the side-by-side figure.

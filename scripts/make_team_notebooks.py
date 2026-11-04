@@ -631,7 +631,7 @@ def nb05() -> list:
             display(Image(filename=str(ROOT / f"runs/rwsc/{r}/samples/iter_012000.jpg"), width=900))'''),
         md("""
         ## Colour check of the trained networks (`scripts/eval_rwsc_colour.py`)
-        A plain script (no functions), shown here with its command-line list of checkpoints replaced by `WEIGHTS`. On 48 held-out random triplets (dataset seed 999, never used in training) it prints for each checkpoint, in grey levels:
+        A plain script (no functions), shown here with its command-line list of checkpoints replaced by `WEIGHTS`. On 48 random triplets (dataset seed 999: new combinations from the same item and background pools as training) it prints for each checkpoint, in grey levels:
         - **outMAE**: change to the bag more than 3 px outside the item (should be ~0);
         - **inMAE-vs-mult**: difference to the multiplicative composite inside the item;
         - **R/G/B ratio**: per-channel mean inside the item relative to the multiplicative composite (1.0 = same colour balance);
@@ -753,7 +753,7 @@ def nb07() -> list:
         - `synth_item_pixels`: 300 random images per class of a synthetic set; the item mask is recovered by re-running `place` on the stored pairing.
         - `cmd_style` plots hue / saturation / value histograms per class and group and writes the means.
 
-        Finding (L-003, `summaries/07_results.md` 7.5): lab items are much paler and brighter than real PIDray items; RWSC and concat over-saturate; multiplicative is closest to real in saturation for knives and scissors.
+        Finding (L-003, `summaries/07_results.md` 7.5): lab items are much paler and brighter than real PIDray items; RWSC and concat over-saturate; multiplicative is closest to real in brightness for all classes and in saturation for wrenches and scissors.
         """),
         src_cell(P, "real_item_pixels", "lab_item_pixels", "synth_item_pixels", "cmd_style"),
         code('''\
@@ -1106,9 +1106,9 @@ def nb12() -> list:
         IEEE conference layout in python-docx: US Letter, Times New Roman 10 pt, two 3.5 in columns.
         - **Low-level helpers:** section columns and margins, fonts, paragraph format, `rich` (inline bold/italic and automatic subscripts such as `L_LL`, `I_fb` via `SUBSCRIPTED`), table cell borders/margins.
         - **`Report`:** headings with Roman numerals, paragraphs, bullets, numbered equations, figures and tables with captions, column switching.
-        - **`rwsc_samples_figure`:** a figure assembled in memory from the RWSC sample grids.
+        - **`rwsc_samples_figure`, `loss_curves_figure`, `qualitative_figure`:** figures assembled in memory from the RWSC sample grids, the loss curves and the detection panels.
         - **`build()`:** the whole report text, section by section. **Edit the report here**, then regenerate.
-        - **`export_pdf`** (Word COM, Windows only) and the command-line `main`.
+        - **`export_pdf`** (Microsoft Word on Windows or macOS) and the command-line `main`.
 
         In this notebook the report is written to `runs/notebooks/midterm_report.docx`, so `docs/report/` does not change.
         """),
@@ -1118,6 +1118,8 @@ def nb12() -> list:
         src_cell(R, "set_cols", "set_geometry", "font", "fmt", "SUBSCRIPTED", "rich", "cell_borders", "cell_margins"),
         src_cell(R, "Report"),
         src_cell(R, "rwsc_samples_figure"),
+        src_cell(R, "loss_curves_figure"),
+        src_cell(R, "qualitative_figure"),
         src_cell(R, "build"),
         src_cell(R, "export_pdf", "main"),
         code('''\
