@@ -73,6 +73,7 @@ def nb00() -> list:
         | 11 | report figures | `scripts/make_report_assets.py` | `report_assets/` |
         | 12 | midterm report | `scripts/make_midterm_report.py` | `docs/report/midterm_report.docx` |
         | 13 | archive | `src/xray_tip/lab_masks.py` (no longer used), notebook generators | — |
+        | 14 | final comparison tools | `scripts/fit_item_calibration.py`, `check_synth_quality.py`, `check_rwsc_losses.py`, `compare_seeds.py`, `analyze_fusion_metrics.py` | `configs/calibration.yaml`, gates, seed tables, fusion metrics |
 
         ## Fixed project facts (see `docs/decisions.md`)
         | | |
@@ -124,11 +125,13 @@ def nb00() -> list:
 
         **`configs/synthesis.yaml`** — the synthesis protocol (D-017): 1,000 images per class, zoom 0.4–1.5×, ≥ 90% of the item on the bag, seed 0, pairing file path.
 
-        **`configs/rwsc.yaml`** — RWSC-Fusion training (D-018): 64 feature channels (32 into the EA-Dense block), 256×256 crops, batch 8, 12,000 iterations, Adam lr 1e-4, bf16 autocast, loss weights `w1 = w2 = 1`, `lambda_ll = 30` (L-016), `lambda_bg = 0`.
+        **`configs/rwsc.yaml`** — RWSC-Fusion training (D-018): 64 feature channels (32 into the EA-Dense block), 256×256 crops, batch 8, 12,000 iterations, Adam lr 1e-4, bf16 autocast, `w1 = w2 = 1`, `lambda_ll = 30` (L-016). Since 2026-11-21 it holds the **v3** loss settings (D-024): calibrated items, luminance windows 1/3/7, log-gradient term (λ 10), pointwise saturation term, background term (λ 10). **`configs/rwsc_v2.yaml`** keeps the v2 settings of the first C and D (one 7×7 window, the paper's global L_CSD, no extra terms, raw items).
+
+        **`configs/calibration.yaml`** — per-class, per-channel item exponents (D-021), written by `scripts/fit_item_calibration.py`. **`configs/final_runs.yaml`** — the detector runs of each condition and seed for the final comparison (D-023).
         """),
         code('''\
         import yaml
-        for f in ["detector", "synthesis", "rwsc"]:
+        for f in ["detector", "synthesis", "rwsc", "rwsc_v2", "calibration", "final_runs"]:
             print(f"--- configs/{f}.yaml\\n" + (ROOT / "configs" / f"{f}.yaml").read_text())'''),
         md("## Pipeline figure"),
         code(SHOW + '\ndisplay(Image(filename=str(ROOT / "report_assets/01_pipeline/pipeline_diagram.png"), width=1000))'),
@@ -412,8 +415,25 @@ def nb03() -> list:
               "; distinct bags:", df.background.nunique())
         df.head()'''),
         md("""
+        ## Item calibration (D-021): making lab metal as dense as PIDray metal
+        Real PIDray metal is near-black; our lab scanner renders the same metal mid-blue (L-003). `calibrate_item` raises the item image to a per-channel exponent, `255·(item/255)^k`: this is the paper's item exponent `w1` (Eq. 12) applied to the image. k > 1 darkens the item; white (full transmission) stays white, so the canvas background is untouched. `load_calibration` reads the per-class exponents from `configs/calibration.yaml`, which `scripts/fit_item_calibration.py` fits on train-split statistics (notebook 14): knife R/G/B 3.5 / 2.5 / 2.0, wrench 3.25 / 2.5 / 3.0, scissors 1 / 1 / 1 (L-018).
+
+        Calibration is **off unless a calibration is passed** (`place(..., calibration)`, `make_synthetic.py render --calibration`), so the original B, C and D sets are reproduced unchanged. The calibrated sets are B+ (`multiplicative_cal`), C3 and D3.
+        """),
+        src_cell(P, "load_calibration", "calibrate_item"),
+        code('''\
+        calib = load_calibration(ROOT / "configs/calibration.yaml")
+        print(calib)   # class -> (k_B, k_G, k_R), OpenCV channel order
+        knife, wrench = (next(i for i in items if i.cls == c) for c in ["knife", "wrench"])
+        fig, axes = plt.subplots(1, 4, figsize=(16, 4))
+        for ax, (it, on) in zip(axes, [(knife, False), (knife, True), (wrench, False), (wrench, True)]):
+            ax.imshow(cv2.cvtColor(calibrate_item(it.image, calib[it.cls] if on else None), cv2.COLOR_BGR2RGB))
+            ax.set_title(f"{it.instance_id} ({it.cls}): {'calibrated' if on else 'raw lab item'}", fontsize=9)
+            ax.axis("off")
+        plt.show()'''),
+        md("""
         ## Compositing one row
-        - `place` loads the bag, transforms the item, and puts it on a white **item canvas** and an **alpha canvas** of the bag's size. The label box is the extent of alpha ≥ 0.5.
+        - `place` loads the bag, transforms the item, and puts it on a white **item canvas** and an **alpha canvas** of the bag's size. The label box is the extent of alpha ≥ 0.5. With a `calibration` the item canvas holds the calibrated item (the label is the same either way).
         - `blend` mixes inside the alpha: `multiplicative` = bag × item / 255. X-ray transmission multiplies for stacked objects (I = I₀·e^(−μh), RWSC-Fusion Eq. 4), so white item pixels (full transmission) leave the bag unchanged and dense parts darken it. `alpha` = plain copy-paste (figures only: it pastes the white inside scissor loops, L-014).
         - `yolo_line` writes the YOLO label; `overlap_density` = mean darkness of the bag under the item (0 empty bag area … 1 dense contents), saved in `meta.csv` for analysis.
         - `write_dataset` writes the `data.yaml` that trains on real PIDray train **plus** this synthetic folder, validating on real val.
@@ -497,16 +517,34 @@ def nb04() -> list:
         - **Luminance loss `L_LL`.** With local 7×7 means μ: `l(x, y, w) = (2μ_xμ_y + ε) / (μ_x^(4w) + μ_y² + ε)`, `L_LL = 1 − [log l(I_f, I_fb, w1) + log l(I_b, I_fb, w2)]`. Its optimum is `μ_fb = μ_f^w1 · μ_b^w2`; with `w1 = w2 = 1` (we do not reproduce the paper's per-channel estimate of w) that is exactly the multiplicative X-ray rule.
         - **Colour-saturation loss `L_CSD`.** S = HSV saturation. `D_b = (1−S_fb)/(1−S_f)` should correlate with `1−S_b`, and `D_f = (1−S_fb)/(1−S_b)` with `1−S_f` (correlation coefficient `_cc`). The denominators are clamped at 0.05 for stability.
         - **Reconstruction `L_recon`** = L1 of both reconstructions.
-        - **Our deviations (L-016):** with the paper's equal weights the network recoloured bag and item (S and CC are hue-blind). We weight `L_LL` by `λ_LL = 30` (`configs/rwsc.yaml`). `L_bg` (L1 to the bag > 3 px outside the item) exists but is off (`λ_bg = 0`).
+        - **Our deviations (L-016):** with the paper's equal weights the network recoloured bag and item (S and CC are hue-blind). We weight `L_LL` by `λ_LL = 30` (`configs/rwsc.yaml`). `L_bg` (L1 to the bag > 3 px outside the item) exists but is off (`λ_bg = 0`) in v2.
+
+        ### v3 options (D-020; all off by default, so the v2 values are reproduced bit for bit)
+        The v2 losses see only 7×7 local means and a scale-invariant saturation correlation, so the network could fill the item with a dot pattern and over-saturate it (L-017). Options of `losses`, set from `configs/rwsc.yaml` through `loss_options`:
+        - `ll_windows = (1, 3, 7)`: the luminance loss averaged over window sizes; window 1 is the pixel itself.
+        - `ll_eps`: the ε inside `L_LL`. With 10⁻⁴ the per-pixel optimum for dark item values is several times brighter than `I_f·I_b` (L-019); a smaller ε moves it back to the composite.
+        - `lam_grad` with `_log_grad`: L1 between the spatial gradients of `log(I_fb + ε)` and `log(I_f·I_b + ε)` on the item mask dilated by `region_dilate` px (`_dilate`). From the paper's Eq. 3–4 (`log I_fb = log I_f + log I_b`). It is exactly zero for the multiplicative composite and ties edges and texture to the item and the bag.
+        - `csd = "masked"`: the paper's correlation computed on the dilated item region only (`_cc_masked`); `csd = "pointwise"`: `|(1 − S_fb) − (1 − S_f)(1 − S_b)|` on that region, which does not reward a stronger saturation contrast.
+        - `I_f` is the item the network is given: the **calibrated** item when calibration is on (D-021), so with `w1 = w2 = 1` the luminance target is the calibrated composite (B+).
+
+        `scripts/check_rwsc_losses.py` (notebook 14) checks all of this on the CPU.
         """),
-        src_cell(P, "_local_mean", "_log_l", "_saturation", "_cc", "losses"),
+        src_cell(P, "_local_mean", "_log_l", "_saturation", "_cc", "_cc_masked", "_dilate", "_log_grad", "losses",
+                 "loss_options"),
         md("""
         ## Training data: random (item, bag, mask) triplets
         `TripletDataset` makes a new triplet for every index, deterministically from `seed` and the index: random train-split bag ≥ 256 px, random lab item, random angle/flip, scale 0.5–1.3× (capped so the item fits in the crop), a position with ≥ 90% on the bag (same rules as the pairing file), then a 256×256 crop that contains the whole item with a little random offset. `synthesis` is imported inside the methods because Windows DataLoader workers cannot pickle modules.
 
+        With a `calibration` (v3, D-021) every item is raised to its class's exponents before the triplet is built; the random choices do not depend on it, so the same seed gives the same triplets with raw or calibrated items.
+
         `to_tensor` / `to_bgr` convert between OpenCV BGR uint8 and RGB float tensors in [0, 1].
         """),
         src_cell(P, "TripletDataset", "to_tensor", "to_bgr"),
+        md("""
+        ### Optional: adversarial style term (not part of the v3 generators)
+        An optional extra from the final-push brief (Phase 7), off in `configs/rwsc.yaml` (`lambda_adv` absent = 0). `PatchDiscriminator` scores 38×38-pixel neighbourhoods as real or fused; `RealItemDataset` supplies 256×256 crops of real PIDray **train-split** images around real knives, wrenches and scissors with their instance masks; `adversarial_losses` are least-squares GAN losses counted only on cells that contain item pixels. `scripts/train_rwsc.py --lambda-adv` adds the generator term after `adv_start` iterations. Whether it was used, and with what result, is in `docs/progress.md`.
+        """),
+        src_cell(P, "PatchDiscriminator", "adversarial_losses", "RealItemDataset"),
         md("""
         ### Sanity check of the losses on real triplets
         Before training, the losses should prefer a physically plausible composite. Compare three candidate "fused" images: the multiplicative composite `I_f·I_b`, an alpha paste, and the plain bag (reconstructions set to the inputs, so `L_recon = 0`). D-018 recorded this check on its own batch (L_LL 0.960 vs 0.971 / 0.964; L_CSD 0.315 vs 0.548 / 0.553); the numbers below are for this batch.
@@ -534,7 +572,7 @@ def nb04() -> list:
         2. run the network on the crop;
         3. paste back with a weight that is 1 on the (7×7-dilated) item and fades out with a σ 1.5 px blur, so pixels more than a few px from the item keep the **original** bag values.
 
-        `return_crop=True` also returns the raw network crop (used for the background-preservation measure in notebook 07). `save_checkpoint` stores weights, the constructor arguments and the iteration.
+        `return_crop=True` also returns the raw network crop (used for the background-preservation measure in notebook 07). `save_checkpoint` stores weights, the constructor arguments, the iteration and the item calibration used in training; `Fuser.calibration` exposes it, and `make_synthetic.py render` refuses to render a network with other items than it was trained on.
         """),
         src_cell(P, "Fuser", "save_checkpoint"),
         code('''\
@@ -566,12 +604,17 @@ def nb05() -> list:
 
         | run (`runs/rwsc/<name>/`) | command | used for |
         |---|---|---|
-        | `rwsc` | `python scripts/train_rwsc.py --name rwsc` | experiment C (λ_LL 30, 12,000 it., ~50 min) |
-        | `concat` | `python scripts/train_rwsc.py --name concat --fusion concat` | experiment D (~40 min) |
-        | `rwsc_v1_paperloss` | `... --name rwsc_v1_paperloss --lambda-ll 1` | the paper's weights: recolours images (L-016) |
-        | `t_ll10`, `t_ll30`, `t_bg1`, `t_ll10_bg1` | `--iterations 1500` + loss weights | short loss-weight tests that chose λ_LL 30 |
+        | `rwsc` | `python scripts/train_rwsc.py --name rwsc --config configs/rwsc_v2.yaml` | experiment C v2 (λ_LL 30, 12,000 it., ~50 min) |
+        | `concat` | `... --name concat --fusion concat --config configs/rwsc_v2.yaml` | experiment D v2 (~40 min) |
+        | `rwsc_v1_paperloss` | `... --name rwsc_v1_paperloss --lambda-ll 1 --config configs/rwsc_v2.yaml` | the paper's weights: recolours images (L-016) |
+        | `t_ll10`, `t_ll30`, `t_bg1`, `t_ll10_bg1` | `--iterations 1500` + loss weights (v2 config) | short loss-weight tests that chose λ_LL 30 |
+        | `t3L_*` | `--iterations 6000` + v3 loss options | tests of the v3 losses on calibrated items (D-020, D-024; notebook 14) |
+        | `rwsc_v3` | `python scripts/train_rwsc.py --name rwsc_v3` | the final generator for C3 (settings of `configs/rwsc.yaml`) |
+        | `concat_v3` | `python scripts/train_rwsc.py --name concat_v3 --fusion concat` | the final generator for D3 |
 
-        Each run directory has `config.yaml` (the exact settings), `losses.csv` (every 50 iterations), `samples/iter_*.jpg` (rows: item, bag, multiplicative composite, network output), `weights/last.pt`, `timings.json`, `status.txt`.
+        The runs made before 2026-11-21 used the settings now kept in `configs/rwsc_v2.yaml`; `configs/rwsc.yaml` holds the v3 settings.
+
+        Each run directory has `config.yaml` (the exact settings), `losses.csv` (every 50 iterations), `samples/iter_*.jpg` (rows: item as the network sees it, bag, multiplicative composite of the two, network output), `weights/last.pt`, `timings.json`, `status.txt`, and `calibration.yaml` when calibration is on.
 
         Compute: the full-resolution EA-Dense encoder needs 10.7 GB at batch 8 in fp32, so training runs under **bf16 autocast** (losses in fp32): 0.26 s/iteration (L-013). It cannot share the GPU with a detector run.
         """),
@@ -579,7 +622,7 @@ def nb05() -> list:
         run_settings('''\
         RUN_SMOKE = True    # 20 iterations, no DataLoader workers, into runs/rwsc/nb_smoke/ (~30 s)
         RUN_FULL = False    # the real 12,000-iteration training (~50 min, GPU-exclusive)
-        FULL_ARGS = ["--name", "rwsc"]                 # e.g. ["--name", "concat", "--fusion", "concat"]
+        FULL_ARGS = ["--name", "rwsc_v3_rerun"]        # a new name; e.g. ["--name", "concat_v3_rerun", "--fusion", "concat"]
         RUN_COLOUR_CHECK = True                        # eval_rwsc_colour.py on the trained checkpoints (~1 min)'''),
         md("## Imports\nThe network, dataset and losses come from `src/xray_tip/rwsc.py` (notebook 04); the bag pool from `make_synthetic.py` (notebook 03)."),
         header_cell(P),
@@ -587,10 +630,10 @@ def nb05() -> list:
         src_cell(P, "sample_grid"),
         md("""
         ## Training loop: `main()`
-        1. Read `configs/rwsc.yaml`; command-line flags override fusion type, iterations and loss weights. The run directory is **recreated** (an old run with the same name is deleted) and the effective config saved.
+        1. Read `configs/rwsc.yaml`; command-line flags override fusion type, iterations and every loss option (`--help`). An existing run of the same name is **not** replaced unless `--overwrite` is given; the effective config is saved.
         2. `FusionNet` + Adam (lr 1e-4) + cosine decay to 0 over all iterations; seed 0.
-        3. `TripletDataset` of length `iterations × batch`, read in order (it is already random per index), `drop_last`.
-        4. Each iteration: forward under bf16 autocast → losses in fp32 → backward → gradient clipping at norm 1 → step.
+        3. `TripletDataset` of length `iterations × batch` (with the item calibration if `calibration` is set), read in order (it is already random per index), `drop_last`.
+        4. Each iteration: forward under bf16 autocast → losses in fp32 (`loss_options(cfg)`) → stop if the loss is not finite → backward → gradient clipping at norm 1 → step.
         5. Log every 50 iterations; every `sample_every` iterations save a sample grid and `weights/last.pt` (so an interrupted run still leaves a usable checkpoint).
         6. `status.txt` says training / done / failed.
         """),
@@ -603,7 +646,7 @@ def nb05() -> list:
             cfg_path = ROOT / "runs/notebooks/rwsc_smoke.yaml"
             cfg_path.parent.mkdir(parents=True, exist_ok=True)
             cfg_path.write_text(yaml.safe_dump(smoke_cfg))
-            sys.argv = ["train_rwsc.py", "--name", "nb_smoke", "--config", str(cfg_path)]
+            sys.argv = ["train_rwsc.py", "--name", "nb_smoke", "--config", str(cfg_path), "--overwrite"]
             main()
         if RUN_FULL:
             sys.argv = ["train_rwsc.py", *FULL_ARGS]
@@ -614,7 +657,8 @@ def nb05() -> list:
         import matplotlib.pyplot as plt
         import pandas as pd
 
-        RUNS = ["rwsc_v1_paperloss", "rwsc", "concat"]
+        RUNS = [r for r in ["rwsc_v1_paperloss", "rwsc", "concat", "rwsc_v3", "concat_v3"]
+                if (ROOT / f"runs/rwsc/{r}/timings.json").exists()]
         fig, axes = plt.subplots(1, 3, figsize=(16, 3.8))
         for r in RUNS:
             df = pd.read_csv(ROOT / f"runs/rwsc/{r}/losses.csv")
@@ -623,29 +667,36 @@ def nb05() -> list:
                 ax.set_title(f"L_{k}"); ax.set_xlabel("iteration")
         axes[0].legend()
         plt.show()
-        pd.DataFrame({r: {**yaml.safe_load((ROOT / f"runs/rwsc/{r}/config.yaml").read_text()),
-                          **json.loads((ROOT / f"runs/rwsc/{r}/timings.json").read_text())} for r in RUNS})'''),
+        pd.DataFrame({r: {k: str(v) for k, v in {**yaml.safe_load((ROOT / f"runs/rwsc/{r}/config.yaml").read_text()),
+                                                 **json.loads((ROOT / f"runs/rwsc/{r}/timings.json").read_text())}.items()}
+                      for r in RUNS})'''),
         code('''\
-        for r in ["rwsc_v1_paperloss", "rwsc"]:
-            print(r, "- last sample grid (rows: item, bag, multiplicative, network)")
+        for r in [r for r in ["rwsc_v1_paperloss", "rwsc", "rwsc_v3"] if r in RUNS]:
+            print(r, "- last sample grid (rows: item as the network sees it, bag, multiplicative composite, network)")
             display(Image(filename=str(ROOT / f"runs/rwsc/{r}/samples/iter_012000.jpg"), width=900))'''),
         md("""
         ## Colour check of the trained networks (`scripts/eval_rwsc_colour.py`)
-        A plain script (no functions), shown here with its command-line list of checkpoints replaced by `WEIGHTS`. On 48 random triplets (dataset seed 999: new combinations from the same item and background pools as training) it prints for each checkpoint, in grey levels:
-        - **outMAE**: change to the bag more than 3 px outside the item (should be ~0);
-        - **inMAE-vs-mult**: difference to the multiplicative composite inside the item;
-        - **R/G/B ratio**: per-channel mean inside the item relative to the multiplicative composite (1.0 = same colour balance);
-        - the L_LL and L_CSD values. The first line, `mult`, is the multiplicative composite itself.
+        On 48 random triplets (dataset seed 999: new combinations from the same item and background pools as training) it prints for each checkpoint, in grey levels:
+        - **outMAE**: change to the bag more than 3 px outside the item (gate G4: ≤ 3);
+        - **inMAE**: difference to the reference composite inside the item;
+        - **R, G, B**: per-channel mean inside the item relative to the reference (gate G5: 0.93–1.07);
+        - **HF / HF_ref** and **bright / bright_ref**: high-frequency energy and share of pixels with V > 200 inside the item, for the network output and for the reference (a dot pattern raises both);
+        - the L_LL and L_CSD values.
 
-        This is how λ_LL = 30 was chosen (L-016): the paper weights shift the colour balance (G 1.21, B 0.77), λ_LL 30 brings it close to 1.
+        Each checkpoint is checked on the items it was trained on (`triplets`): raw items for v1/v2, calibrated items for networks trained with calibration (stored in the checkpoint). The reference is the multiplicative composite of that item and the bag; the rows named `reference ...` are the composite itself. `fuse` runs a checkpoint in chunks; `measures` computes one row.
+
+        This is how λ_LL = 30 was chosen (L-016): the paper weights shift the colour balance (G 1.21, B 0.77), λ_LL 30 brings it close to 1. The v3 loss options were chosen with the same check plus the gates of notebook 14.
         """),
         code('''\
         WEIGHTS = [f"runs/rwsc/{r}/weights/last.pt" for r in
-                   ["rwsc_v1_paperloss", "t_bg1", "t_ll10", "t_ll10_bg1", "t_ll30", "rwsc", "concat"]]
+                   ["rwsc_v1_paperloss", "t_bg1", "t_ll10", "t_ll10_bg1", "t_ll30", "rwsc", "concat", "rwsc_v3", "concat_v3"]]
         WEIGHTS = [w for w in WEIGHTS if (ROOT / w).exists()]'''),
-        code("# Copied from scripts/eval_rwsc_colour.py (command-line arguments -> WEIGHTS)\n"
-             "if RUN_COLOUR_CHECK:\n" + "\n".join("    " + l if l else l for l in
-                                                  script_body(E, {"sys.argv[1:]": "WEIGHTS"}).splitlines())),
+        header_cell(E),
+        src_cell(E, "triplets", "fuse", "measures", "main"),
+        code('''\
+        if RUN_COLOUR_CHECK:
+            sys.argv = ["eval_rwsc_colour.py", *WEIGHTS]
+            main()'''),
     ]
 
 
@@ -665,8 +716,13 @@ def nb06() -> list:
         | `python scripts/make_synthetic.py render rwsc --weights runs/rwsc/rwsc/weights/last.pt` | `data/synth/rwsc/` | C |
         | `python scripts/make_synthetic.py render concat --weights runs/rwsc/concat/weights/last.pt` | `data/synth/concat/` | D |
         | `python scripts/make_synthetic.py render alpha --limit 200` | `data/synth/alpha/` | figures only |
+        | `... render multiplicative --calibration configs/calibration.yaml --out multiplicative_cal` | `data/synth/multiplicative_cal/` | B+ (calibrated items, D-021/D-022) |
+        | `... render rwsc --weights runs/rwsc/rwsc_v3/weights/last.pt --calibration configs/calibration.yaml --out rwsc_v3` | `data/synth/rwsc_v3/` | C3 |
+        | `... render concat --weights runs/rwsc/concat_v3/weights/last.pt --calibration configs/calibration.yaml --out concat_v3` | `data/synth/concat_v3/` | D3 |
 
-        Each set: `images/syn_*.png`, `labels/syn_*.txt` (YOLO), `meta.csv` (pairing row + method, pixel box, image size, overlap density) and `data.yaml` (real PIDray train + this set; real val). `data/synth/*/` is git-ignored. Older v1 sets (made with the pairing-file flip bug, L-015) are kept as `*_v1`.
+        Each set: `images/syn_*.png`, `labels/syn_*.txt` (YOLO), `meta.csv` (pairing row + method, pixel box, image size, overlap density) and `data.yaml` (real PIDray train + this set; real val); calibrated sets also hold a copy of `calibration.yaml`. `data/synth/*/` is git-ignored. Older v1 sets (made with the pairing-file flip bug, L-015) are kept as `*_v1`.
+
+        `render` writes into `data/synth/<method>/` unless `--out` names another folder, so a new set always needs `--out`. The labels are byte-identical across all sets (same pairings).
         """),
         code(SETUP),
         run_settings('''\
@@ -678,7 +734,7 @@ def nb06() -> list:
         header_cell(M),
         md("""
         ## `cmd_render`
-        For each pairing row (optionally only the first `limit`): `place` the item, blend it (`S.blend` for multiplicative/alpha, a `Fuser` for rwsc/concat), save the PNG, write the one-line YOLO label, collect metadata. At the end write `meta.csv` and `data.yaml`. Labels come from the placed mask, so they are identical for B, C and D.
+        For each pairing row (optionally only the first `limit`): `place` the item (calibrated if `calibration` is given), blend it (`S.blend` for multiplicative/alpha, a `Fuser` for rwsc/concat), save the PNG, write the one-line YOLO label, collect metadata. At the end write `meta.csv` and `data.yaml`. Labels come from the placed mask, so they are identical for every set. For a network, the calibration must equal the one stored in its checkpoint (assertion).
         """),
         src_cell(M, "cmd_render"),
         code('''\
@@ -780,8 +836,8 @@ def nb07() -> list:
         print(f"same distribution: FID {_fid(a, b):.2f}, KID {_kid(a, b)[0]:.4f} | shifted: FID {_fid(a, c):.2f}, KID {_kid(a, c)[0]:.4f}")
         if RECOMPUTE_FID:
             cmd_fid(SETS)'''),
-        md("## Background preservation and the side-by-side panel\n`cmd_background`: on the first 300 pairings, the raw network crop vs the bag on pixels more than 8 px (17×17 dilation) from the item: MAE and PSNR. `cmd_panel`: two random pairings per class (seed 3), cropped around the item, one column per method."),
-        src_cell(P, "cmd_background", "cmd_panel"),
+        md("## Background preservation and the side-by-side panel\n`cmd_background`: on the first 300 pairings, the raw network crop vs the bag on pixels more than 8 px (17×17 dilation) from the item: MAE, PSNR and SSIM (`ssim_map`: the standard 11×11 Gaussian-window SSIM on grey images, averaged over those pixels). The paper's Table 1 reports MAE 1.938 and PSNR 39.08 dB for this region. `cmd_panel`: two random pairings per class (seed 3), cropped around the item, one column per method; `more` adds further networks and `calibration` the calibrated composite (B+), each network with the items it was trained on.\n\nOn the command line `--tag _v3` writes `*_v3` files instead of replacing the earlier results, and for `fid` the set name `real_vs_real` stands for a second, disjoint set of real train crops (`real_crops(second=True)`), which gives the FID/KID values a scale."),
+        src_cell(P, "ssim_map", "cmd_background", "cmd_panel"),
         code('''\
         from IPython.display import Image, display
 
@@ -841,7 +897,7 @@ def nb08() -> list:
         - `load_config` reads `configs/detector.yaml`.
         - `check_cuda` asserts that PyTorch sees the GPU and can multiply on it, and returns device facts (name, compute capability, memory, compiled architectures — the RTX 5070 needs sm_120, i.e. a CUDA ≥ 12.8 build).
         - `new_run_dir` picks the directory **before** training (`name`, `name2`, …) so logs can be written while training runs.
-        - `snapshot` copies config, data yaml and split info and records versions, `pip freeze` and the git state (commit + uncommitted changes), so any result can be traced to its exact code.
+        - `snapshot` copies config, data yaml and split info and records versions, `pip freeze` and the git state (commit + uncommitted changes), so any result can be traced to its exact code. Settings given on the command line instead of the config file (only the seed, `run_detector.py --seed`, D-023) are saved as `snapshot/overrides.json` and shown in `summary.md`.
         """),
         src_cell(P, "load_config", "check_cuda", "new_run_dir", "snapshot"),
         md("""
@@ -958,6 +1014,8 @@ def nb09() -> list:
         ```
 
         Each `data.yaml` (written by `make_synthetic.py render`, notebook 06) trains on real PIDray train **plus** 3,000 synthetic images and validates on real val. Everything else is identical to A: same config, same functions, same evaluation on the real test sets.
+
+        **Final comparison (D-022, D-023):** B+ (`expBp_multcal`, calibrated multiplicative composites), C3 (`expC_rwsc_v3`) and D3 (`expD_concat_v3`) are run the same way, and A, B, B+, C3 and D3 are repeated with `--seed 1` and `--seed 2` under the names `<run>_s1`, `<run>_s2` (A with `--data data/pidray_yolo/data.yaml`). `--seed` changes only the detector seed; the run lists are in `configs/final_runs.yaml` and the mean ± std tables come from `scripts/compare_seeds.py` (notebook 14). If a run name exists, `new_run_dir` appends 2, 3, …: check the printed run directory.
         """),
         code(SETUP),
         run_settings('''\
@@ -970,7 +1028,7 @@ def nb09() -> list:
         header_cell(P),
         md("""
         ## `main()`
-        1. CUDA check, load the shared config, new run directory, `status.txt` = training.
+        1. CUDA check, load the shared config (`--seed` replaces its seed, nothing else), new run directory, `status.txt` = training.
         2. Snapshot as in A, plus the training `data.yaml` and the synthetic set's `meta.csv` (so the run records exactly which synthetic images it saw).
         3. `train` → `evaluate` on val + the three real test sets → an error gallery per test set → `summary.md`; `status.txt` = done.
         """),
@@ -1029,6 +1087,16 @@ def nb10() -> list:
         """),
         code("# Copied from scripts/knife_confusion.py (command-line arguments -> RUNS)\n"
              + script_body(K, {"sys.argv[1:]": "RUNS"})),
+        md("""
+        ## Scissors on test_hidden (`scripts/analyze_hidden_scissors.py`)
+        Scissors on test_hidden score slightly lower with synthetic data than with real data only. For every real scissors box and run, the script records the outcome with the rule above (`outcomes`), then compares scissors that the baseline finds and another run does not ("lost"), the reverse ("gained") and those always found: box long side, darkness of the box region (a proxy for occlusion, from `ground_truth`) and number of labelled objects. `gallery` saves crops of the lost ones. It is a reporting analysis of finished runs; nothing is tuned on the test set (D-005).
+        """),
+        header_cell(H := "scripts/analyze_hidden_scissors.py",
+                    extra='OUT = ROOT / "runs" / "notebooks" / "analysis"  # notebook only: keep runs/analysis/ untouched'),
+        src_cell(H, "iou", "ground_truth", "outcomes", "gallery", "main"),
+        code('''\
+        sys.argv = ["analyze_hidden_scissors.py", *RUNS]
+        main()'''),
     ]
 
 
@@ -1076,7 +1144,10 @@ def nb11() -> list:
         md("## 08 Qualitative detections\nKnives fixed by B, by C or D, missed by all; B's predictions per test set; error galleries; train vs test knife crops. `_GT` / `_PR` cache ground truth and predictions."),
         src_cell(P, "_GT", "gt_boxes", "preds_by_image", "sec_qualitative"),
         md("## 09 Tables\nEvery report table as CSV, Markdown and PNG."),
-        src_cell(P, "sec_tables", "SECTIONS"),
+        src_cell(P, "sec_tables"),
+        md("## 10 Final comparison\nFigures and tables of the final experiments (`report_assets/10_final/`, tables `09_tables/final_*`): detection over seeds 0–2 (`seeds_chart`: mean, seed range and every seed; the change against A with the reading rule), the calibration exponents, the loss-test table, item statistics and gates of every generator, FID/KID with the real-vs-real reference, background PSNR/SSIM, the fusion metrics, the v3 training curves and sample grids. It reads the outputs of the scripts in notebook 14 and skips what does not exist yet."),
+        src_cell(P, "FINAL", "FINAL_COLOR", "OPTIONAL", "OPTIONAL_COLOR", "SET_LABEL", "SET_COLOR", "seeds_chart",
+                 "sec_final", "SECTIONS"),
         code('''\
         for name in SECTIONS_TO_RUN:
             print("section", name)
@@ -1188,6 +1259,192 @@ def nb13() -> list:
     ]
 
 
+# ============================================================================= 14 final comparison tools
+
+def nb14() -> list:
+    C, Q, L = "scripts/fit_item_calibration.py", "scripts/check_synth_quality.py", "scripts/check_rwsc_losses.py"
+    SD, FM = "scripts/compare_seeds.py", "scripts/analyze_fusion_metrics.py"
+    redirect = 'OUT = ROOT / "runs" / "notebooks" / "analysis"  # notebook only: keep runs/analysis/ untouched'
+    return [
+        md("""
+        # 14 · Tools of the final comparison: calibration, quality gates, loss check, seeds, fusion metrics
+
+        The final experiments (`docs/final_push_agent_brief.md`, D-020 to D-023) add a calibrated simple baseline (B+), retrained fusion networks (C3, D3) and three detector seeds per condition. This notebook shows the scripts that support them:
+
+        | script | what it does | output |
+        |---|---|---|
+        | `scripts/fit_item_calibration.py` | fits the per-class, per-channel item exponents on train-split statistics (D-021) | `configs/calibration.yaml`, `runs/analysis/calibration_fit.*` |
+        | `scripts/check_synth_quality.py` | item-region statistics of synthetic sets against real PIDray items, class panels, gates G1–G3 | `runs/analysis/synth_quality*.{csv,md}`, `synth_quality_panel_*.jpg` |
+        | `scripts/check_rwsc_losses.py` | CPU checks of the fusion losses (v2 reproduced exactly; what each term prefers) | printed |
+        | `scripts/compare_seeds.py` | mean ± std over detector seeds and the reading rule per pair of conditions (D-023) | `runs/analysis/seeds_*` |
+        | `scripts/analyze_fusion_metrics.py` | Q^AB/F and edge intensity; analysis by class, overlap, scale and location | `runs/analysis/fusion_metrics_*` |
+        | `scripts/check_run.py` | automatic checks after every detector run, generator training and render | printed; exit code |
+
+        **Rule for all of it (D-005):** the generator and its settings are chosen on train-split images only (these checks), never on a test result.
+
+        In this notebook every `OUT` is redirected to `runs/notebooks/analysis/`. Because the cells are copies of five scripts, names such as `main`, `OUT` and `parse_sets` are redefined from section to section: run the notebook top to bottom.
+        """),
+        code(SETUP),
+        run_settings('''\
+        RUN_FIT = False            # refit the exponents (~2 min CPU); writes runs/notebooks/calibration.yaml, not configs/
+        RUN_QUALITY = False        # item statistics of the sets below (~1 min CPU)
+        QUALITY_SETS = ["multiplicative", "multiplicative_cal", "rwsc", "concat"]
+        RUN_LOSS_CHECK = True      # ~30 s CPU
+        RUN_SEEDS = True           # reads the finished runs' test_metrics.csv (seconds)
+        FUSION_LIMIT = 30          # pairings for the fusion-metrics demo (0 = skip); the full run uses all 3,000
+        FUSION_SETS = ["B=multiplicative", "B+=multiplicative_cal", "C v2=rwsc", "D v2=concat"]'''),
+
+        md("""
+        ## 1 · Item calibration fit (`scripts/fit_item_calibration.py`)
+        For each class and each of R, G, B, the exponent k on the grid 1.0, 1.25, …, 4.0 that makes the channel's values on composite item pixels, `bag × (item/255)^k`, closest to the same channel on real PIDray item-mask pixels. Closeness = 1-D Wasserstein distance between the two grey-level histograms (`wasserstein`: the area between the cumulative distributions, in grey levels). Channels are independent, so this is nine 1-D searches.
+
+        - `real_histograms`: 300 real instances per class from `xray_train.json`, restricted to **our train split** (no validation image).
+        - `composite_histograms`: 300 pairings per class, blended with the same `calibrate_item` and `blend` the renderer uses, for every k.
+        - `band_shares`: share of dark / mid / bright pixels, to see the shape of a distribution (real scissors are bimodal, L-018).
+        - `main` writes the config, the distance table and the plot; `--grid` runs a side check with other exponents without touching the config.
+
+        Result: knife R/G/B 3.5 / 2.5 / 2.0, wrench 3.25 / 2.5 / 3.0, scissors 1 / 1 / 1 (L-018).
+        """),
+        header_cell(C, extra=redirect),
+        src_cell(C, "channel_hist", "wasserstein", "band_shares", "real_histograms", "composite_histograms", "main"),
+        code('''\
+        a = np.bincount(np.clip(np.random.default_rng(0).normal(100, 20, 5000), 0, 255).astype(int), minlength=256)
+        b = np.bincount(np.clip(np.random.default_rng(1).normal(130, 20, 5000), 0, 255).astype(int), minlength=256)
+        print(f"toy check: two histograms 30 grey levels apart -> Wasserstein distance {wasserstein(a, b):.1f}")
+        if RUN_FIT:
+            sys.argv = ["fit_item_calibration.py", "--out", str(ROOT / "runs/notebooks/calibration.yaml")]
+            main()
+        print((ROOT / "configs/calibration.yaml").read_text())'''),
+        code(SHOW, '''
+        if (ROOT / "runs/analysis/calibration_fit.png").exists():
+            display(Image(filename=str(ROOT / "runs/analysis/calibration_fit.png"), width=1100))'''),
+
+        md("""
+        ## 2 · Quality check and gates (`scripts/check_synth_quality.py`)
+        On a fixed sample of 120 pairings per class (seed 0), inside the inserted item mask, for every set: mean saturation and value, share of bright (V > 200) and dark (V < 40) pixels (`hsv_stats`), and the high-frequency energy (`hf_energy`: mean |grey − Gaussian blur σ 1| in the mask eroded by 5×5; a dot or stripe pattern raises it). `real_reference` computes the same for 200 real PIDray train instances per class; by default only from our train split, with `--official-train` from the whole official train split (that reproduces the table of the 2026-11-21 review).
+
+        - `parse_sets` / `set_statistics`: a set is a folder under `data/synth`, or `name=weights.pt`, which renders the sampled pairings on the fly with that checkpoint (for the short loss tests).
+        - `save_panels`: one image per class with the bag, every set and real examples (gate G6 is this visual check).
+        - `gates`: G1 high-frequency energy ≤ 1.3 × real; G2 bright share ≤ calibrated composite + 0.05; G3 saturation and value within 15 grey levels of the calibrated composite and no further from real than set B. Thresholds were fixed before any new detector result (`docs/final_push_agent_brief.md`, section 5).
+        """),
+        header_cell(Q, extra=redirect),
+        src_cell(Q, "hsv_stats", "hf_energy", "real_reference", "parse_sets", "set_statistics", "_fit", "save_panels",
+                 "gates", "main"),
+        code('''\
+        g = np.full((64, 64, 3), 120, np.uint8)
+        dots = g.copy(); dots[::2, ::2] = 200          # a dot pattern like the one RWSC v2 produced
+        m = np.ones((64, 64), np.uint8)
+        print(f"high-frequency energy: flat patch {hf_energy(g, m):.1f}, dotted patch {hf_energy(dots, m):.1f}")
+        if RUN_QUALITY:
+            sys.argv = ["check_synth_quality.py", *QUALITY_SETS, "--reference", "multiplicative_cal",
+                        "--baseline", "multiplicative", "--tag", "nb"]
+            main()'''),
+        code(SHOW, '''
+        A = ROOT / "runs/analysis"
+        for f in sorted(A.glob("synth_quality*.md")):
+            print("=====", f.name)
+            display(Markdown(f.read_text(encoding="utf-8")))
+        for f in sorted(A.glob("synth_quality_panel_knife*.jpg"))[-1:]:
+            display(Image(filename=str(f), width=1000))'''),
+
+        md("""
+        ## 3 · Loss check (`scripts/check_rwsc_losses.py`)
+        1. With every v3 option off, `losses` equals `losses_v2` (a frozen copy of the loss used for the v2 generators) bit for bit on the same batch.
+        2. Every term for six candidate "fused" images: the calibrated composite, an alpha paste, the plain bag, and the composite made 10% brighter, 10% darker or noisy. Each term must be lower for the composite than for the paste and the bag; the log-gradient term is exactly 0 for the composite.
+        3. `ll_optimum_table`: a grid search of the per-pixel optimum of `L_LL`. With ε = 10⁻⁴ dark item values get an optimum several times brighter than the composite (L-019), which is also why the luminance loss scores the noisy composite lower than the clean one.
+        """),
+        header_cell(L),
+        src_cell(L, "losses_v2", "main", "ll_optimum_table"),
+        code('''\
+        if RUN_LOSS_CHECK:
+            main()'''),
+
+        md("""
+        ## 4 · Seeds (`scripts/compare_seeds.py`)
+        `configs/final_runs.yaml` lists the runs of each condition (seeds 0, 1, 2). `load_runs` reads their `test_metrics.csv`; `summarise` gives mean, sample standard deviation, minimum, maximum and the per-seed values for every (condition, split, class, metric); `reading_rule` applies the rule used in the report: **a difference between two conditions is called supported only if their seed ranges do not overlap, otherwise inconclusive**. `bar_chart` draws means with the seed range as whiskers and each seed as a dot. `hu` prints every number with one rounding rule (half up on the decimal value), because the run files store four decimals and plain float formatting rounds ties such as 0.7595 either way.
+        """),
+        header_cell(SD, extra=redirect),
+        src_cell(SD, "hu", "load_runs", "summarise", "cell", "reading_rule", "bar_chart", "main"),
+        code(SHOW, '''
+        if RUN_SEEDS:
+            sys.argv = ["compare_seeds.py"]
+            main()
+            display(Image(filename=str(OUT / "seeds_mAP50-95.png"), width=1100))'''),
+
+        md("""
+        ## 5 · Fusion metrics and the analysis by class, overlap, scale and location (`scripts/analyze_fusion_metrics.py`)
+        - `sobel`, `qabf`: the Xydeas–Petrović edge-preservation measure Q^AB/F, with the item canvas (A) and the bag (B) as sources and the synthetic image as the fused image F, on the crop around the item. For each source the ratio of the weaker to the stronger gradient magnitude and the agreement of gradient orientation pass through sigmoids with the constants of the original paper, weighted by the source's own edge strength. `edge_intensity`: mean Sobel magnitude of the fused crop.
+        - `parse_sets`: a set rendered with calibration (its folder holds `calibration.yaml`) is scored against the calibrated item, the others against the raw item.
+        - `per_sample`: one row per (pairing, set) with both measures, the item-region statistics of section 2, and the bin variables. `inner_half`: is the item centre deeper inside the bag region than the median bag pixel?
+        - `add_bins`, `binned`, `bin_order`: class; terciles of overlap density and of the item's long side; inner or outer half. `plot_binned` and `example_figure` draw the bar chart and one example per bin.
+        """),
+        header_cell(FM, extra=redirect),
+        src_cell(FM, "sobel", "qabf", "edge_intensity", "inner_half", "parse_sets", "per_sample", "add_bins", "binned",
+                 "bin_order", "plot_binned", "example_figure", "main"),
+        code(SHOW, '''
+        if FUSION_LIMIT:
+            sys.argv = ["analyze_fusion_metrics.py", *FUSION_SETS, "--limit", str(FUSION_LIMIT), "--tag", "_nb"]
+            main()
+            display(Image(filename=str(OUT / "fusion_metrics_bin_examples_nb.jpg"), width=1000))
+        full = ROOT / "runs/analysis/fusion_metrics_binned.md"
+        if full.exists():
+            print("===== full run (3,000 pairings)")
+            display(Markdown(full.read_text(encoding="utf-8")))'''),
+
+        md("""
+        ## 6 · Checks after every job (`scripts/check_run.py`)
+        The final experiments are a long queue of jobs, so each job is followed by an automatic check that stops the queue if something is off (exit code 1):
+        - `check_detector`: status, error files, tracebacks / NaN / out-of-memory in the logs (`log_problems`), 50 epochs, the number of training images (14,650, or 11,650 for A), unchanged settings with only the seed overridden, duration, and the **canaries** every earlier run satisfied: validation mAP50-95 in 0.87–0.90, wrench ≥ 0.90 on test_easy and test_hard, a repeated seed within 0.04 of the seed-0 run, and knife not more than 0.04 below Experiment A on two test sets. A violated canary means a bug until shown otherwise; a merely disappointing test number is a result, not a failure.
+        - `check_generator`: `losses.csv` complete and finite, reconstruction loss below 0.05, no term rising over the last third.
+        - `check_rendered`: 3,000 images, labels and meta rows; labels byte-identical to the multiplicative set; image sizes; pixels more than 16 px from the item identical to the background.
+
+        `Report` collects and prints the results; `metric` reads one number from a run's `test_metrics.csv`. All three only read.
+        """),
+        header_cell(K := "scripts/check_run.py"),
+        src_cell(K, "Report", "log_problems", "metric", "check_detector", "check_generator", "check_rendered", "main"),
+        code('''\
+        check_detector("expB_multiplicative", seed0=None, real_only=False)
+        check_generator("rwsc")'''),
+
+        md("""
+        ## 7 · The table of loss tests (`scripts/summarise_loss_tests.py`)
+        Every loss variant tested for v3 (`runs/rwsc/t3L_*`, 6,000 iterations each) is followed by the colour check and the gate check of section 2, written to `runs/analysis/t3/`. This script joins them into one table: `settings` lists the options that differ from the v2 losses (`DEFAULTS`), `variant_row` collects the numbers, `main` writes `runs/analysis/loss_tests.csv/.md`. The final loss configuration was chosen from this table, on train-split images only.
+
+        Why 6,000 iterations: the dot pattern of v2 appears only after about 2,000 iterations at a high learning rate, so the 1,500-iteration tests used for v2 could not show it (L-017).
+        """),
+        header_cell(T := "scripts/summarise_loss_tests.py", extra=redirect),
+        src_cell(T, "settings", "variant_row", "main"),
+        code(SHOW, '''\
+        if any((ROOT / "runs/analysis/t3").glob("colour_*.csv")):
+            main([])
+        f = ROOT / "runs/analysis/loss_tests.md"
+        if f.exists():
+            display(Markdown(f.read_text(encoding="utf-8")))'''),
+
+        md("""
+        ## 8 · Real item statistics per split (`scripts/analyze_item_stats_by_split.py`)
+        **Reporting only.** Compares the item-pixel statistics of real threats in our train split and in the three official test sets, next to the synthetic sets, to help explain finished detector results (for example why calibrating to the train statistics does or does not help on the test knives). It reads test images, so it is run only after the generator and the calibration are frozen, and nothing is tuned on it (D-005). `real_rows` and `synth_rows` compute the same statistics as section 2; `main` writes `runs/analysis/item_stats_by_split.csv/.md`. The notebook only shows the saved result.
+        """),
+        header_cell(IS := "scripts/analyze_item_stats_by_split.py", extra=redirect),
+        src_cell(IS, "real_rows", "synth_rows", "main"),
+        code(SHOW, '''
+        f = ROOT / "runs/analysis/item_stats_by_split.md"
+        if f.exists():
+            display(Markdown(f.read_text(encoding="utf-8")))'''),
+
+        md("""
+        ## 9 · How much do two sets differ pixel by pixel? (`scripts/compare_sets_pixelwise.py`)
+        All sets render the same pairings, so their images are aligned. For 300 sampled pairings the script reports the mean absolute and mean signed difference to a reference set inside the item mask and in a ring 1–6 px outside it, and the high-frequency energy of that ring (`ring_hf`), which would reveal a halo around the item. Used to say how far the v3 network outputs (C3, D3) are from the calibrated composite (B+) they were trained toward.
+        """),
+        header_cell(PX := "scripts/compare_sets_pixelwise.py", extra=redirect),
+        src_cell(PX, "ring_hf", "main"),
+        code('''\
+        if all((ROOT / "data/synth" / s / "meta.csv").exists() for s in ["multiplicative_cal", "rwsc_v3", "concat_v3"]):
+            sys.argv = ["compare_sets_pixelwise.py", "multiplicative_cal", "rwsc_v3", "concat_v3", "--n", "60"]
+            main()'''),
+    ]
+
+
 NOTEBOOKS = {
     "00_overview_and_setup.ipynb": nb00,
     "01_lab_item_library.ipynb": nb01,
@@ -1203,6 +1460,7 @@ NOTEBOOKS = {
     "11_report_figures.ipynb": nb11,
     "12_midterm_report.ipynb": nb12,
     "13_archive_automatic_masks.ipynb": nb13,
+    "14_final_comparison_tools.ipynb": nb14,
 }
 
 

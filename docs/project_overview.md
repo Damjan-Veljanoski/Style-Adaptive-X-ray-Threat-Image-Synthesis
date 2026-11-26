@@ -1,7 +1,7 @@
 # Project overview: Style-Adaptive X-ray Threat Image Synthesis
 
 COSC 635 (Deep Learning System Design), Fall 2026, Project 3. Three-person team.
-Midterm report and presentation: **2026-10-28**. Final deliverables: **2026-11-25**.
+Midterm report and presentation: **2026-10-28**. Final deliverables: **2026-12-01** (extended from 2026-11-25, D-019).
 
 **In one sentence:** we scanned threat items on their own, paste them into thousands of real baggage X-rays with a learned, style-adaptive fusion network, and test whether those generated images make a detector better at finding real threats in real bags.
 
@@ -52,36 +52,47 @@ real PIDray training images ─────────────────�
 
 ## 6. The experiments (D-006)
 
-The same detector (YOLO26s, identical settings in `configs/detector.yaml`, D-013) is trained four times. Only the training images change, so any difference in the results comes from the synthetic data.
+The same detector (YOLO26s, identical settings in `configs/detector.yaml`, D-013) is trained once per condition and seed. Only the training images (and, for repeated runs, the seed) change, so any difference in the results comes from the synthetic data.
 
 | Exp | Detector training data | Question it answers | Status |
 |---|---|---|---|
 | **A** | Real PIDray images only | How good is a detector without synthetic data? (the baseline) | **Done** (2026-10-11) |
 | **B** | Real + **simple composites** (alpha blending and multiplicative TIP, no learning) | Does basic pasting already help? | **Done** (2026-10-24; multiplicative TIP, D-017) |
-| **C** | Real + **RWSC-Fusion** synthetic images | Does learned, style-adaptive fusion help more than simple pasting? (main result) | **Done once** (2026-10-24; RWSC-Fusion v2, L-016); improved version by Nov 25 |
-| **D** | Real + images from an **RWSC ablation** (region-wise style control replaced by simpler fusion; optionally no edge attention) | Is the style-control component what makes the difference? | **Done once** (2026-10-24; concatenation instead of RWSC) |
+| **B+** | Real + multiplicative composites of **calibrated** items (item darkened per class and channel to PIDray's rendering, D-021, D-022) | Does matching the scanner style of the item help? (separates calibration from network) | **Done**, seeds 0–2 (2026-11-22) |
+| **C** | Real + **RWSC-Fusion** synthetic images | Does learned, style-adaptive fusion help more than simple pasting? (main result) | First version C v2 (2026-10-25, one seed; dotted, over-saturated items, L-017). **Final version C3** (v3 losses on calibrated items, D-024): **done**, seeds 0–2 (2026-11-22) |
+| **D** | Real + images from an **RWSC ablation** (region-wise style control replaced by simpler fusion; optionally no edge attention) | Is the style-control component what makes the difference? | First version D v2 (2026-10-25, one seed). **Final version D3** (concatenation instead of RWSC, same v3 losses): **done**, seeds 0–2 (2026-11-22) |
 
-Fairness rules: B, C and D use the same number of synthetic images, the same item/background pairings, positions and class balance. Only the blending method differs.
+Fairness rules: B, B+, C and D use the same number of synthetic images, the same item/background pairings, positions and class balance. Only the blending method differs. A, B, B+, C3 and D3 are each trained with detector seeds 0, 1 and 2 (D-023).
 
-### Results so far (single seed, pairing file v2 from 2026-10-25; `runs/analysis/comparison.md`)
+### Final results (three seeds; `runs/analysis/seeds_comparison.md`, `docs/progress.md` 2026-11-22)
 
-mAP50-95 on the real test sets, all classes (knife in brackets):
+mAP50-95 on the real test sets, mean ± standard deviation over seeds, all classes (knife in brackets):
 
-| exp | test_easy | test_hard | test_hidden |
+| condition | test_easy | test_hard | test_hidden |
 |---|---|---|---|
-| A real only | 0.713 (0.339) | 0.752 (0.535) | 0.598 (0.288) |
-| B + multiplicative TIP | **0.778 (0.521)** | **0.780 (0.588)** | **0.616 (0.341)** |
-| C + RWSC-Fusion | 0.731 (0.384) | 0.760 (0.538) | 0.599 (0.319) |
-| D + concat ablation | 0.752 (0.421) | 0.776 (0.580) | 0.611 (0.335) |
+| A real only | 0.704 ± 0.010 (0.308 ± 0.029) | 0.753 ± 0.003 (0.534 ± 0.005) | 0.609 ± 0.018 (0.322 ± 0.036) |
+| B + multiplicative TIP | 0.767 ± 0.013 (0.490 ± 0.029) | 0.775 ± 0.005 (0.575 ± 0.014) | 0.627 ± 0.017 (0.356 ± 0.031) |
+| B+ + calibrated multiplicative | 0.752 ± 0.005 (0.443 ± 0.026) | 0.770 ± 0.004 (0.561 ± 0.010) | 0.612 ± 0.011 (0.342 ± 0.027) |
+| C3 + RWSC-Fusion v3 | 0.769 ± 0.009 (0.489 ± 0.021) | 0.777 ± 0.006 (0.580 ± 0.015) | 0.618 ± 0.007 (0.348 ± 0.011) |
+| D3 + concat ablation v3 | 0.751 ± 0.010 (0.437 ± 0.035) | 0.768 ± 0.007 (0.555 ± 0.021) | 0.611 ± 0.005 (0.335 ± 0.019) |
+| C3-g1: RWSC-Fusion v3, second generator instance | 0.757 ± 0.004 (0.468 ± 0.027) | 0.774 ± 0.005 (0.573 ± 0.021) | 0.616 ± 0.006 (0.332 ± 0.008) |
+| C v2, first version (one seed) | 0.731 (0.384) | 0.760 (0.538) | 0.599 (0.319) |
+| D v2, first version (one seed) | 0.752 (0.421) | 0.776 (0.580) | 0.611 (0.335) |
 
-Synthetic data helps, mostly for knives; simple multiplicative TIP helps most. Our RWSC-Fusion reimplementation produces over-saturated, speckled items (`runs/analysis/synthesis_side_by_side.jpg`) and helps less. Details in `docs/progress.md` (2026-10-24).
+**Reading rule:** a difference between two conditions is called supported only if their three-seed ranges do not overlap; otherwise it is inconclusive. With three seeds, identical conditions give non-overlapping ranges by chance in 10% of comparisons (L-021).
 
-**Knives are by far the weakest class** (L-012). The test sets contain knife designs, especially long thin kitchen blades, that the PIDray training set mostly lacks; these are often mistaken for scissors. Our lab knives include such blades, so knives are where synthetic data has the most room to help. This must be shown by experiments B–D.
+- **Synthetic data helps on test_easy and test_hard** (supported for every synthetic condition against A, overall and for knives on test_easy); on test_hidden nothing is conclusive.
+- **The fixed RWSC-Fusion (C3) ties the simple composite (B)**: no cell is supported either way. The first version (C v2) was clearly below B; its dotted, over-saturated items came from losses that constrained only local averages (L-017) and are gone in v3 (`runs/analysis/synthesis_side_by_side_v3.jpg`).
+- **Calibrating the item to PIDray's style (B+) does not help**, and costs knife accuracy on test_easy (supported). The calibration was fitted on the train split; the real knives of test_easy turn out to be much paler than the train knives (reporting-only analysis, `docs/progress.md` 2026-11-22).
+- **Neither the network nor the RWSC module is shown to improve detection.** With the first generator instance C3 was above B+ and above D3 on test_easy without overlap, but a second instance of the same generator (C3-g1: 0.757 ± 0.004 on test_easy) is not distinguishable from B+ or D3. The lead was within generator-to-generator variation (`docs/progress.md` 2026-11-23).
+- **What the RWSC module does improve is the image:** it keeps the bag unchanged outside the item better than concatenation (MAE 2.0 against 3.0 grey levels).
+
+**Knives are by far the weakest class** (L-012). The test sets contain knife designs, especially long thin kitchen blades, that the PIDray training set mostly lacks; these are often mistaken for scissors. Our lab knives include such blades, so knives are where synthetic data helps: knife mAP50-95 on test_easy rises from 0.31 to 0.49 with B or C3.
 
 ## 7. How results are measured
 
 - **Detection (main):** mAP@0.5, mAP@0.5:0.95, precision, recall, overall and per class, on the three real PIDray test sets. Test images without our classes are included, so false alarms count.
-- **Synthesis quality:** visual comparison with real PIDray threats; FID/KID (distribution realism); edge-preservation measures; analysis by class, position, size and amount of overlap with bag contents. PSNR/SSIM only where a meaningful reference exists (e.g., background regions that should stay unchanged).
+- **Synthesis quality:** visual comparison with real PIDray threats; FID/KID with a real-vs-real reference; the edge-preservation measure Q^AB/F and edge intensity; item-region colour statistics and high-frequency energy; analysis by class, position, size and amount of overlap with bag contents; PSNR/SSIM/MAE of the network output against the bag outside the item (`runs/analysis/`, `docs/progress.md` 2026-11-21). RWSC v3 keeps the background at MAE 2.0 / PSNR 37.2 dB / SSIM 0.988 (the paper reports 1.94 / 39.1 dB).
 - **Failure cases:** error galleries saved by every detector run (`eval/errors_<split>.jpg`).
 
 ## 8. Plan and schedule
@@ -92,7 +103,7 @@ Synthetic data helps, mostly for knives; simple multiplicative TIP helps most. O
 | Week 2: Oct 18–24 | Experiment B, RWSC-Fusion implemented and training, first synthesis figures | `docs/week2.md` |
 | Week 3: Oct 25–27 | Oct 25–26: finish experiments, figures and analysis. Oct 27: report, slides, rehearsal (D-014) | `docs/week3.md` |
 | Oct 28 | **Midterm report and presentation** | |
-| Oct 29 – Nov 25 | RWSC-Fusion fully trained, Experiments C and D, synthesis metrics, analysis by class/position/scale/overlap, 8-page IEEE report, final presentation, demo video, clean code release | (to be planned after the midterm) |
+| Oct 29 – Dec 1 | RWSC-Fusion fully trained, Experiments C and D, synthesis metrics, analysis by class/position/scale/overlap, 8-page IEEE report, final presentation, demo video, clean code release | `docs/final_push_agent_brief.md` (experiments and analysis) |
 
 ## 9. Team roles
 
@@ -107,7 +118,10 @@ Synthetic data helps, mostly for knives; simple multiplicative TIP helps most. O
 | Decisions (D-xxx), limitations (L-xxx), progress log | `docs/decisions.md`, `docs/limitations.md`, `docs/progress.md` |
 | Weekly plans | `docs/week1.md`, `docs/week2.md`, `docs/week3.md` |
 | Detector settings | `configs/detector.yaml` |
-| Code | `src/xray_tip/` (masks, PIDray conversion, detector), `scripts/` |
+| Generator settings, item calibration, final run lists | `configs/rwsc.yaml` (v3), `configs/rwsc_v2.yaml`, `configs/calibration.yaml`, `configs/final_runs.yaml` |
+| Final results and analyses | `runs/analysis/seeds_comparison.md` (not in git), `report_assets/10_final/`, `summaries/07_results.md` |
+| Task list and run ledger of the final experiments | `docs/final_push_agent_brief.md` |
+| Code | `src/xray_tip/` (masks, PIDray conversion, synthesis, fusion network, detector), `scripts/` |
 | Experiment A | `notebooks/exp_A_real_only.ipynb`, results in `runs/detect/expA_real_only/summary.md` (not in git) |
 | Environment | `environment.yml` (conda env `xray-tip`, Jupyter kernel "Python (xray-tip)") |
 | Agent instructions | `AGENTS.md`, `CLAUDE.md` |

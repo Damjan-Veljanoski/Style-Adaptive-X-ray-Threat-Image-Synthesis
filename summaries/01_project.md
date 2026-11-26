@@ -11,7 +11,7 @@
 - **Specification:** the course brief is in `docs/ECCE735_Course_Projects_Fall-2026.docx` (Project 3 section).
 - **Deadlines:**
   - Midterm report and presentation: **2026-10-28**. The team target was 2026-10-26, with experiments frozen on 2026-10-24 (D-010, D-014).
-  - Final deliverables: **2026-11-25**. These are an 8-page IEEE report, a presentation, a demo video and a reproducible code release.
+  - Final deliverables: **2026-12-01** (extended from 2026-11-25). These are an 8-page IEEE report, a presentation, a demo video and a reproducible code release.
 
 ## Problem
 

@@ -140,3 +140,32 @@ Training took 76.5 min for A (11,650 images) and 92–95 min for B, C and D (14,
 - **Background preservation.** The raw network output against the bag, on pixels more than 8 px from the item, over 300 pairings: MAE in grey levels and PSNR. In the rendered images these pixels are the original bag anyway, so this measures the network itself.
 - **Style.** Mean HSV hue, saturation and value on item pixels: lab items, real PIDray items (300 per class), and the synthetic sets.
 - **Colour fidelity** (`eval_rwsc_colour.py`). 48 random triplets (seed 999; new combinations from the same item and background pools as training), with three measures: outMAE (more than 3 px outside the item, against the bag), inMAE against the multiplicative composite, and the per-channel ratio to multiplicative inside the item.
+
+## 5.7 Final experiments (2026-11-21 onward; D-020 to D-024)
+
+Sections 5.1 to 5.6 describe the first round (B, C v2, D v2). The final round keeps the pairing file, the labels and the detector settings and changes three things.
+
+**Item calibration (D-021; `synthesis.calibrate_item`, `scripts/fit_item_calibration.py`).**
+
+- Real PIDray metal is near-black; our lab scanner renders the same metal mid-blue (L-003). Each item image is raised to a per-class, per-channel exponent, `255·(item/255)^k`, before blending or fusion. This is the paper's item exponent w1 (Eq. 12) applied to the image; white stays white.
+- Fit: for each class and channel, k on the grid 1.0, 1.25, …, 4.0 that minimises the 1-D Wasserstein distance between the channel values of `bag × (item/255)^k` on 300 pairings and of 300 real train-split instances.
+- Result (`configs/calibration.yaml`): knife R/G/B 3.5 / 2.5 / 2.0, wrench 3.25 / 2.5 / 3.0, scissors 1 / 1 / 1. Scissors stay unchanged because real scissors are bimodal and no single exponent fits them (L-018).
+- **B+** (D-022) is the multiplicative composite of the calibrated items (`data/synth/multiplicative_cal`). It separates the effect of the calibration (B vs B+) from the effect of the network (B+ vs C3).
+
+**v3 fusion losses (D-020, D-024; `rwsc.losses`, `configs/rwsc.yaml`).**
+
+- Why: the v2 losses compare only 7×7 means, and L_CSD is a scale-invariant correlation, so the network could dither the item and raise its saturation without penalty (L-017). The pattern appears only after about 2,000 iterations, so the 1,500-iteration tests of the first round did not show it.
+- The network receives the calibrated item, so with w1 = w2 = 1 the luminance target is the B+ composite.
+- Loss: `30·L_LL + L_sat + L_recon + 10·L_grad + 10·L_bg`.
+  - `L_LL` is averaged over windows 1, 3 and 7 (window 1 is per pixel).
+  - `L_sat = |(1 − S_fb) − (1 − S_f')(1 − S_b)|` on the item mask dilated by 7 px. It replaces the paper's correlation form, which leaves saturation about 15 grey levels too high even when restricted to the item region.
+  - `L_grad` = L1 between the spatial gradients of `log(I_fb + ε)` and `log(I_f'·I_b + ε)` on the same region (from the paper's Eq. 3–4; ε 0.02). It is exactly zero for the composite.
+  - `L_bg` = L1 to the bag more than 3 px outside the item.
+- Chosen from nine 6,000-iteration tests on train-split image gates only (`runs/analysis/loss_tests.md`); no detector or test result was used. bf16 was ruled out as a cause with an fp32 control.
+- Architecture, optimiser, iterations and seed are unchanged (D-018). `rwsc_v3` trained in 49.6 min, `concat_v3` in 39.6 min.
+
+**Seeds (D-023).** A, B, B+, C3 and D3 are each trained with detector seeds 0, 1 and 2 (`run_detector.py --seed`). The synthetic sets are the same for every seed. A difference between two conditions is called supported only if their three-seed ranges do not overlap.
+
+**Checks.** `scripts/check_run.py` runs after every job: for a detector run the canaries (validation mAP50-95 in 0.87–0.90, wrench ≥ 0.90 on test_easy and test_hard, a repeated seed within 0.04 of seed 0), for a generator the loss log, for a rendered set the counts, the labels (byte-identical to B's) and the untouched background.
+
+**Further measures.** Q^AB/F and edge intensity on the crop around the item with the item and the bag as sources (`analyze_fusion_metrics.py`); SSIM next to MAE and PSNR for the background; a real-vs-real FID/KID reference; item-region statistics and high-frequency energy (`check_synth_quality.py`).

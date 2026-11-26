@@ -68,11 +68,15 @@ def new_run_dir(name: str, project: str | Path = ROOT / "runs" / "detect", overw
     return run_dir
 
 
-def snapshot(run_dir: Path, cfg_path: Path, data_dir: Path) -> dict:
-    """Save settings, data split info, package versions, GPU and git state next to the results."""
+def snapshot(run_dir: Path, cfg_path: Path, data_dir: Path, overrides: dict | None = None) -> dict:
+    """Save settings, data split info, package versions, GPU and git state next to the results.
+    `overrides` (e.g. {"seed": 1} from run_detector.py --seed, D-023) are settings that differ from the
+    config file for this run; they are saved as snapshot/overrides.json and shown in summary.md."""
     snap = run_dir / "snapshot"
     snap.mkdir(exist_ok=True)
     shutil.copy2(cfg_path, snap / "detector.yaml")
+    if overrides:
+        (snap / "overrides.json").write_text(json.dumps(overrides, indent=2))
     for f in ["data.yaml", "split_info.json"]:
         if (data_dir / f).exists():
             shutil.copy2(data_dir / f, snap / f)
@@ -386,6 +390,12 @@ def write_summary(run_dir: Path, title: str, notes: str = "") -> Path:
     lines = [f"# {title}", "", f"Run directory: `{run_dir.relative_to(ROOT).as_posix()}`  ", f"Created: {env['time']}", ""]
     if notes:
         lines += [notes, ""]
+    opath = run_dir / "snapshot" / "overrides.json"
+    if opath.exists():  # settings given on the command line (e.g. --seed), applied on top of the config file
+        overrides = json.loads(opath.read_text())
+        lines += ["Command-line overrides of `configs/detector.yaml` (`snapshot/overrides.json`): "
+                  + ", ".join(f"`{k}: {v}` (config file: `{cfg.get(k)}`)" for k, v in overrides.items()), ""]
+        cfg.update(overrides)
     lines += ["## Settings (`snapshot/detector.yaml`)", "", "```yaml", yaml.safe_dump(cfg, sort_keys=False).strip(),
               "```", "", "## Environment", ""]
     lines += [f"- {k}: {env.get(k)}" for k in ["device", "torch", "cuda", "ultralytics", "albumentations", "python"]]

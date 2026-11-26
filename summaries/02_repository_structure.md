@@ -85,6 +85,15 @@ Style-Adaptive-X-ray-Threat-Image-Synthesis/
 | `runs/rwsc/concat` | concat-ablation generator used for D |
 | `runs/rwsc/rwsc_v1_paperloss` | RWSC-Fusion with the paper's loss weights (recolours images, L-016) |
 | `runs/rwsc/t_bg1`, `t_ll10`, `t_ll30`, `t_ll10_bg1` | 1,500-iteration loss-weight tests |
+| `runs/detect/expBp_multcal` | Experiment B+ (calibrated multiplicative composites), seed 0 |
+| `runs/detect/expC_rwsc_v3`, `expD_concat_v3` | Experiments C3 and D3 (v3 generators), seed 0 |
+| `runs/detect/<run>_s1`, `<run>_s2` | seeds 1 and 2 of A, B, B+, C3, D3 (run lists in `configs/final_runs.yaml`) |
+| `runs/detect/expC_rwsc_v3_s1_failed_launch` | empty stub of a failed launch (wrong data path from a queue script; nothing trained) |
+| `runs/rwsc/rwsc_v3`, `concat_v3` | the final generators (v3 losses on calibrated items, D-024) |
+| `runs/rwsc/t3L_*` | 6,000-iteration loss tests of the final round (`runs/analysis/loss_tests.md`); `t3_base` is a 1,500-iteration test; `t3_ms` and `t3L_noamp` are aborted partial runs |
+| `data/synth/multiplicative_cal`, `rwsc_v3`, `concat_v3` | the synthetic sets of B+, C3 and D3 |
+| `runs/analysis/` | first-round files, `*_v3` files of the final round, `seeds_*`, `loss_tests.*`, `fusion_metrics_*`, `synth_quality_*`, `t3/`; the first-round files are also copied in `archive_midterm_v2/` |
+| `runs/joblogs/` | console logs of every job of the final round and `queue.log` (one line per job with exit code and duration) |
 
 A fusion-network run directory `runs/rwsc/<name>/` contains:
 

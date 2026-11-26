@@ -1,4 +1,5 @@
-# RWSC-Fusion training (D-018). Unsupervised: no ground-truth fused images exist.
+# RWSC-Fusion training, v3 settings (D-018, D-020, D-021, D-024). Unsupervised: no ground-truth fused images exist.
+# The v2 settings (experiments C v2 and D v2) are kept in configs/rwsc_v2.yaml.
 fusion: rwsc          # rwsc = region-wise style control (experiment C); concat = ablation (experiment D)
 channels: 64          # encoder/fusion feature channels
 mid_channels: 32      # channels entering the encoder's EA-Dense block
@@ -13,4 +14,14 @@ sample_every: 1000    # save a sample grid every N iterations
 w1: 1.0               # luminance-loss exponents; w1 + w2 = 2 as in the paper (fixed, not estimated)
 w2: 1.0
 lambda_ll: 30.0       # weight of the luminance loss; the paper's sum (1.0) lets the network recolour items and bag (L-016)
-lambda_bg: 0.0        # optional L1 to the bag outside the item (not in the paper); 0 = off
+
+# v3 loss options, chosen on train-split image gates from 6,000-iteration tests (D-024, runs/analysis/loss_tests.md).
+calibration: configs/calibration.yaml  # items are raised to their class's exponents before fusion (D-021); null = raw items
+ll_windows: [1, 3, 7] # luminance-loss windows: per pixel, 3x3 and the paper's 7x7 (v2: [7])
+ll_eps: 0.0001        # eps inside the luminance loss, as in v2; 1e-6 was tested and is not needed here (L-019)
+lambda_grad: 10.0     # weight of the log-gradient term on the dilated item region (v2: 0)
+grad_eps: 0.02        # epsilon inside the logarithms of the log-gradient term
+region_dilate: 7      # dilation (px) of the item mask for the log-gradient and region saturation terms
+csd: pointwise        # saturation term: global (paper, v2) | masked (correlation on the item region) | pointwise
+lambda_bg: 10.0       # weight of the L1 term to the bag more than 3 px outside the item (v2: 0)
+edge_attention: true  # false = ablation without the edge-attention module (D-006)

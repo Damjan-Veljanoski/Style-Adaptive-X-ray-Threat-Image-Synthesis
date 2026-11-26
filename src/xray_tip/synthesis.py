@@ -183,12 +183,39 @@ def load_pairings(path: Path) -> list[dict]:
     return rows
 
 
+# ----------------------------------------------------------------------------- item calibration (D-021)
+
+def load_calibration(path: str | Path | None) -> dict[str, tuple[float, float, float]] | None:
+    """Per-class item exponents from configs/calibration.yaml as {class: (k_B, k_G, k_R)} (OpenCV channel
+    order). None (no path) switches the calibration off."""
+    if path is None:
+        return None
+    import yaml
+    ex = yaml.safe_load(Path(path).read_text())["exponents"]
+    return {c: (float(ex[c]["b"]), float(ex[c]["g"]), float(ex[c]["r"])) for c in CLASSES}
+
+
+def calibrate_item(img: np.ndarray, exponents: tuple[float, float, float] | None) -> np.ndarray:
+    """Raise a BGR item image to per-channel exponents: out = 255 * (img / 255) ** k (D-021).
+
+    This is the paper's item exponent w1 (Eq. 12) applied to the item image itself: k > 1 makes the item
+    denser (darker), the way PIDray's scanners render metal (L-003). White (255, full transmission) stays
+    white, so the background of an item canvas is unchanged. `exponents` = (k_B, k_G, k_R); None = off."""
+    if exponents is None:
+        return img
+    k = np.asarray(exponents, np.float32)
+    return np.clip(255.0 * (img.astype(np.float32) / 255.0) ** k, 0, 255).round().astype(np.uint8)
+
+
 # ----------------------------------------------------------------------------- compositing
 
-def place(pair: dict, items_by_id: dict[str, Item]):
-    """Bag, item canvas (white outside the item), alpha canvas and pixel box (x0, y0, x1, y1)."""
+def place(pair: dict, items_by_id: dict[str, Item], calibration: dict | None = None):
+    """Bag, item canvas (white outside the item), alpha canvas and pixel box (x0, y0, x1, y1).
+    With `calibration` (from load_calibration) the item canvas holds the calibrated item (D-021)."""
     bag = cv2.imread(pair["background"])
     img, a = transform_item(items_by_id[pair["instance_id"]], pair["angle"], bool(pair["flip"]), pair["scale"])
+    if calibration is not None:
+        img = calibrate_item(img, calibration[pair["cls"]])
     H, W = bag.shape[:2]
     h, w = a.shape
     x0, y0 = pair["x0"], pair["y0"]
@@ -201,9 +228,22 @@ def place(pair: dict, items_by_id: dict[str, Item]):
 
 
 def blend(bag: np.ndarray, item: np.ndarray, alpha: np.ndarray, method: str) -> np.ndarray:
+    """Blend an item canvas into a bag inside the alpha.
+
+    multiplicative        bag * item / 255 (experiments B and, with calibrated items, B+).
+    alpha                 plain paste (figures only).
+    multiplicative_noise  optional test (brief Phase 7): the multiplicative composite, plus the part of the
+                          bag's fine-scale layer (bag - Gaussian blur, sigma 1) that the multiplication removed:
+                          bag * t + (1 - t) * (bag - blur(bag)) with t = item / 255. Multiplying attenuates the
+                          bag's speckle under a dense item, so composites are smoother there than real scans,
+                          where detector noise is added after attenuation; this keeps the local bag noise at
+                          its original amplitude under the item."""
     b, f, a = bag.astype(np.float32), item.astype(np.float32), alpha[..., None]
     if method == "multiplicative":
         inside = b * f / 255.0
+    elif method == "multiplicative_noise":
+        t = f / 255.0
+        inside = b * t + (1 - t) * (b - cv2.GaussianBlur(b, (0, 0), 1.0))
     elif method == "alpha":
         inside = f
     else:

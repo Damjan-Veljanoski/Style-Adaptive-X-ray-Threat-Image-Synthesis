@@ -116,14 +116,55 @@ Entry format:
 - **Decision:** Implemented from the paper in `src/xray_tip/rwsc.py` (no official code, L-013). Training (`configs/rwsc.yaml`): 12,000 iterations × batch 8 of random 256×256 (item, bag, mask) crops, Adam lr 1e-4 with cosine decay, seed 0, loss L_LL + L_CSD + L_recon with w1 = w2 = 1. Inference runs at native resolution on a crop around the item and pastes the result back; pixels more than a few pixels outside the item keep the original bag. The ablation for experiment D replaces the RWSC module with feature concatenation (`--fusion concat`), everything else identical.
 - **Why:** Matches the paper's resolution and losses within the compute budget (one RTX 5070, L-008). w1 = w2 = 1 makes the luminance loss target the multiplicative X-ray rule (μ_fb → μ_f·μ_b). Verified before training: the losses score the multiplicative composite better than alpha pasting or the plain bag (L_LL 0.960 vs 0.971 / 0.964; L_CSD 0.315 vs 0.548 / 0.553).
 
+## D-019: Final deadline extended to 2026-12-01
+- **Date:** 2026-11-21
+- **Decision:** The professor extended the deadline for all final deliverables from 2026-11-25 to 2026-12-01. GPU work for the final experiments is to finish by 2026-11-29 12:00, leaving two days for the report, slides and video (`docs/final_push_agent_brief.md`).
+- **Why:** Extension granted by the professor (reported by the user on 2026-11-21).
+- **Consequences:** About eight days of GPU time instead of three, so the full queue in the brief (B+, retrained C and D, seeds 0–2, the remaining analyses) and its optional items fit. The midterm dates in D-010 and D-014 are unchanged.
+
+## D-020: Fusion-loss changes for the final generators (v3)
+- **Date:** 2026-11-21
+- **Decision:** Approved by the user with `docs/final_push_agent_brief.md` (section 2). The v3 fusion losses may add: a pixel-level (multi-scale) luminance loss, a log-gradient term inside the dilated item region, a masked-correlation or pointwise saturation term, and the background term. Which of these are switched on is chosen from 1,500-iteration tests on train-split image gates only (brief section 5), never on a test mAP; the chosen configuration gets its own D-entry. The network architecture stays as in D-018.
+- **Why:** The v2 losses constrain only 7×7 local means and a scale-invariant saturation correlation, so the network dithers and over-saturates the item (L-017), and Experiments C and D help less than B.
+- **Alternatives considered:** keeping the v2 losses (known artifacts); an architecture change (needs the user).
+- **Consequences:** Deviates further from the paper's loss (L-013, L-016). v2 settings stay reproducible from `configs/rwsc.yaml` (new options default to off). At most two test-informed design changes are allowed, each logged as an L-entry.
+
+## D-021: Per-class, per-channel item exponents (calibration)
+- **Date:** 2026-11-21
+- **Decision:** Approved by the user with `docs/final_push_agent_brief.md`. Each lab item image is raised to a per-class, per-R/G/B-channel exponent before blending or fusion (white stays white). The exponents are fitted on PIDray train-split item statistics (`scripts/fit_item_calibration.py` → `configs/calibration.yaml`) and applied identically for B+, C3 and D3. The fusion loss keeps w1 = w2 = 1 on the calibrated item.
+- **Why:** Real PIDray metal is near-black and lab metal is mid-blue (L-003). With w1 = w2 = 1 on the raw item the loss target is the plain composite, so C could at best tie B (L-017).
+- **Alternatives considered:** the paper's estimate of w1, w2 inside the loss with w1 + w2 = 2 (not reproducible from the paper, L-013; class-specific exponents inside the loss would make the target ambiguous for a network without a class input).
+- **Consequences:** Deviation from the paper (Eq. 12). Calibration uses train-split data only (D-005).
+
+## D-022: Calibrated multiplicative control run "B+"
+- **Date:** 2026-11-21
+- **Decision:** Approved by the user with `docs/final_push_agent_brief.md`. Add condition B+ = real + 3,000 multiplicative composites of the calibrated items (same pairing file v2, same detector settings; `data/synth/multiplicative_cal`, run `expBp_multcal`).
+- **Why:** B against B+ isolates the calibration; B+ against C3 isolates the network; C3 against D3 isolates the RWSC module.
+- **Consequences:** Extends the A–D design of D-006 by one condition; D-006's fairness rules apply to it.
+
+## D-023: Seeds 0, 1, 2 for the final comparison
+- **Date:** 2026-11-21
+- **Decision:** Approved by the user with `docs/final_push_agent_brief.md`. A, B, B+, C3 and D3 are each trained with detector seeds 0, 1 and 2 (`scripts/run_detector.py --seed`); everything else in `configs/detector.yaml` is unchanged (D-013). Results are reported as mean ± standard deviation over seeds. Reading rule: a difference between two conditions is called supported only if the three-seed ranges do not overlap, otherwise inconclusive. C v2 and D v2 stay single-seed historical results.
+- **Why:** The C-versus-D gaps so far are within single-run variation (v1 → v2 moved single numbers by up to 0.03).
+- **Consequences:** 10 more detector runs (about 16 GPU hours). The synthetic sets are not re-rendered per seed; only the detector seed changes.
+
+## D-024: v3 fusion-loss configuration
+- **Date:** 2026-11-21
+- **Decision:** The final generators (`rwsc_v3`, `concat_v3`) are trained with `configs/rwsc.yaml` as of this date: calibrated items (D-021), L = 30·L_LL + L_sat + L_recon + 10·L_grad + 10·L_bg with w1 = w2 = 1, where L_LL is averaged over windows 1, 3 and 7 (ε 10⁻⁴ as before), L_sat is the pointwise saturation term |(1 − S_fb) − (1 − S_f')(1 − S_b)| on the item mask dilated by 7 px, L_grad is the log-gradient term on the same region (ε 0.02), and L_bg is the L1 distance to the bag more than 3 px outside the item. 12,000 iterations, bf16, everything else as D-018. Chosen under the authority of D-020 (user-approved with the brief).
+- **Why:** Selected on the train-split image gates only (brief section 5), from nine 6,000-iteration tests (`runs/analysis/loss_tests.md`, `docs/progress.md` 2026-11-21); no detector or test result was used. Among the variants, only those with the pointwise term pass G5 together with G1, G2 and the first condition of G3; `t3L_point_bg10` has the item statistics closest to the calibrated composite (saturation / value differences knife +2 / +2, wrench −4 / +1, scissors +4 / −2 grey levels; R/G/B 0.98 / 1.03 / 1.02) and the fewest changes among them.
+- **Alternatives considered:** the paper's correlation form of L_CSD, global or masked, which is closer to the paper but leaves saturation about 15 grey levels too high and shifts the channels (G 1.06–1.11, R 0.91–0.93; fails G5); ε 10⁻⁶ in L_LL (fixes the dark-pixel bias of L-019 when the correlation form is used, but changes nothing once the pointwise and log-gradient terms are on); λ_bg 30 (background error 3.06 against 3.23 for λ_bg 10 in the ε 10⁻⁶ pair, with the red ratio falling to 0.94); λ_bg 1 (background error 4.7).
+- **Consequences:** No variant met G4 (raw output within 3 grey levels of the bag outside the item) at 6,000 iterations (best 3.06–3.27); it is checked again on the full-length models. G3's second condition cannot be met for wrench and scissors (L-018). The saturation term is no longer the paper's Eq. 15–16, a further deviation (L-013, L-017). The v2 settings stay in `configs/rwsc_v2.yaml`.
+
 ---
 
 ## Pending decisions
 
-- **RWSC-Fusion loss weight (L-016):** Experiment C was run with L_LL weighted 30× because the paper's equal weights recolour the images. Confirm, or choose another fix (e.g. per-channel w1/w2 estimation as in the paper) for the final report.
+- **RWSC-Fusion loss weight (L-016):** Experiment C was run with L_LL weighted 30× because the paper's equal weights recolour the images. Confirm, or choose another fix (e.g. per-channel w1/w2 estimation as in the paper) for the final report. *(2026-11-21: the v3 losses keep λ_LL = 30 and add the terms of D-024; the per-channel exponents are now applied to the item image, D-021.)*
 - **Development OS:** WSL2 (dataset kept on the Linux file system) vs native Linux vs Windows. Measure GPU utilization during training first.
 - **PIDray images containing other classes:** used in Experiment A as proposed and implemented in `src/xray_tip/pidray.py`: keep the images and drop the other-class labels, so those objects count as bag contents. Training uses all train images with a target class plus negatives equal to 25% of that number (11,650 images); validation is a fixed 10% of the train split (2,946 images); test sets are used in full.
 - **Rescans:** whether to rescan the wrenches from scans 57 and 58 without the pliers, and overlapping items separately.
 - **Scan 7:** keep or drop, pending a check of the bottom-edge artifact.
 - **PIDray source (L-009):** original release from Google Drive (`pidray.zip`, 11 GB, no benign images) vs. the expanded release via Baidu or course staff. If original: which images serve as synthesis backgrounds (e.g., train images with none of our three classes) and how false positives are measured.
 - **Item zoom limit (L-015 follow-up):** the 0.4–1.5× zoom limit (`configs/synthesis.yaml`) clips 605 of 3,000 pairings, so synthetic scissors are smaller than real ones (median long side 150 vs 168 px). Recommendation: raise the upper limit (e.g. to 2.0×) for the final-report runs, accepting more JPEG blur on small lab items, and check whether test_hidden scissors still drop below A.
+- *(Moved 2026-11-21: fusion-model fixes → D-020, item exponents → D-021, calibrated control B+ → D-022, repeated seeds → D-023.)*
+- **More item variety (recommended):** label the three edge-on knives (raw scans 10–12) and the six unlabelled wrench scans (D-016) before regenerating pairings; test knives that fail are mostly long thin blades (L-012).

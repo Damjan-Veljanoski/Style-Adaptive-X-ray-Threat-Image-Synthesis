@@ -120,8 +120,8 @@ The old automatic colour-threshold masks. **Not used any more** (D-016); kept fo
 
 | Script | Purpose | Command |
 |---|---|---|
-| `train_rwsc.py` | Train a fusion network. Adam (lr 1e-4) with cosine decay, gradient clipping at 1.0, bf16 autocast. Writes `runs/rwsc/<name>/`. **Deletes an existing run of the same name.** | `python scripts/train_rwsc.py --name rwsc`; `--name concat --fusion concat`; overrides `--iterations`, `--lambda-ll`, `--lambda-bg` |
-| `run_detector.py` | One detector experiment end to end (train, evaluate, error galleries, summary), on the same code path as the notebook | `python scripts/run_detector.py --name expB_multiplicative --data data/synth/multiplicative/data.yaml --notes "..."` |
+| `train_rwsc.py` | Train a fusion network. Adam (lr 1e-4) with cosine decay, gradient clipping at 1.0, bf16 autocast. Writes `runs/rwsc/<name>/`. Since 2026-11-21 it refuses to replace an existing run unless `--overwrite` is given, and every loss option has a flag. | v3: `python scripts/train_rwsc.py --name rwsc_v3`; `--name concat_v3 --fusion concat`. v2: add `--config configs/rwsc_v2.yaml`. Overrides: `--iterations`, `--lambda-ll`, `--lambda-bg`, `--lambda-grad`, `--ll-windows`, `--ll-eps`, `--csd`, `--calibration`, `--amp`, `--no-edge-attention` |
+| `run_detector.py` | One detector experiment end to end (train, evaluate, error galleries, summary), on the same code path as the notebook. `--seed N` replaces only the seed (D-023). | `python scripts/run_detector.py --name expB_multiplicative --data data/synth/multiplicative/data.yaml --notes "..."`; `... --name expB_multiplicative_s1 --seed 1 ...` |
 
 ### Analysis
 
@@ -135,6 +135,27 @@ The old automatic colour-threshold masks. **Not used any more** (D-016); kept fo
 | `analyze_synthesis.py panel` | Side-by-side figure (bag, alpha, multiplicative, RWSC, concat) | `... panel --weights runs/rwsc/rwsc/weights/last.pt --concat runs/rwsc/concat/weights/last.pt` |
 | `make_report_assets.py` | Builds `report_assets/`: pipeline diagrams, data figures, before/after synthesis examples, RWSC and detector training curves, result charts, qualitative detections, tables (md/csv/png). Read-only on runs and data. | `python scripts/make_report_assets.py [section ...]` |
 | `eval_rwsc_colour.py` | Colour fidelity of fusion checkpoints on 48 random triplets (seed 999; new seed, same item and bag pools as training): outMAE, inMAE against multiplicative, R/G/B ratios, L_LL, L_CSD | `python scripts/eval_rwsc_colour.py runs/rwsc/rwsc/weights/last.pt` |
+
+### Final experiments (added 2026-11-21; D-020 to D-024)
+
+Library changes: `synthesis.py` gained `load_calibration` and `calibrate_item` (item raised to per-class, per-channel exponents; `place(..., calibration)`); `rwsc.py` gained the v3 loss options of `losses` (`ll_windows`, `ll_eps`, the log-gradient term `_log_grad`, `csd` = global / masked / pointwise), `loss_options`, calibrated items in `TripletDataset`, the calibration stored in checkpoints, and `FusionNet(ea=False)`; `detector.py` records command-line overrides (`snapshot/overrides.json`).
+
+| Script | Purpose | Command |
+|---|---|---|
+| `fit_item_calibration.py` | Fit the item exponents per class and R/G/B channel on train-split statistics (1-D Wasserstein distance between composite and real item pixels). Writes `configs/calibration.yaml`, `runs/analysis/calibration_fit.{csv,png}`. | `python scripts/fit_item_calibration.py` |
+| `make_synthetic.py render ... --calibration` | Render with calibrated items; `--out` names the new set. Refuses a network whose checkpoint was trained with other items. | `... render multiplicative --calibration configs/calibration.yaml --out multiplicative_cal` |
+| `check_synth_quality.py` | Item-region statistics (saturation, value, bright and dark shares, high-frequency energy) of sets against real train items; class panels; gates G1–G3. A set can be `name=weights.pt` (rendered on the fly). | `python scripts/check_synth_quality.py multiplicative multiplicative_cal rwsc_v3 concat_v3 --reference multiplicative_cal --baseline multiplicative --tag v3` |
+| `check_rwsc_losses.py` | CPU checks of the fusion losses: v2 reproduced bit for bit with the options off; what each term prefers; the per-pixel optimum of L_LL (L-019). | `python scripts/check_rwsc_losses.py` |
+| `eval_rwsc_colour.py` (rewritten) | Colour and texture check per checkpoint on the items it was trained on; adds high-frequency energy, bright share and gates G4, G5. | `python scripts/eval_rwsc_colour.py <weights ...> [--csv out.csv]` |
+| `summarise_loss_tests.py` | One table of all loss-test variants (settings, colour check, gates). Writes `runs/analysis/loss_tests.{csv,md}`. | `python scripts/summarise_loss_tests.py` |
+| `check_run.py` | Checks after every detector run, generator training and render (logs, counts, canaries); exit code 1 stops a job chain. | `python scripts/check_run.py detector <run> [--seed0 <run>] [--real-only]`; `... generator <name>`; `... rendered <set>` |
+| `compare_seeds.py` | Mean ± std over seeds, per-seed values and the reading rule per pair of conditions, from the run lists in `configs/final_runs.yaml`. Writes `runs/analysis/seeds_*` (the CSV files keep six decimals; printed values use one rounding rule, half up, `hu`). | `python scripts/compare_seeds.py` |
+| `analyze_synthesis.py` (extended) | `--tag` keeps earlier files; `fid real_vs_real ...` adds a real-vs-real reference; `background` adds SSIM; `panel --more ... --calibration ...` adds columns. | see `11_reproduce.md`, section 7.5 |
+| `analyze_fusion_metrics.py` | Q^AB/F and edge intensity per image and set; analysis by class, overlap, scale and location. Writes `runs/analysis/fusion_metrics_*`. | `python scripts/analyze_fusion_metrics.py "B=multiplicative" "B+=multiplicative_cal" ... "D3=concat_v3"` |
+| `analyze_hidden_scissors.py` | Real scissors on test_hidden: found, lost and gained per run, with size and occlusion. Reporting only. | `python scripts/analyze_hidden_scissors.py expA_real_only expB_multiplicative ...` |
+| `analyze_item_stats_by_split.py` | Item statistics of real threats per split (train and the three test sets) next to synthetic sets. Reporting only; run after the generator was frozen. | `python scripts/analyze_item_stats_by_split.py multiplicative multiplicative_cal` |
+
+New configs: `configs/calibration.yaml` (exponents and fit record), `configs/rwsc.yaml` (v3 loss settings since 2026-11-21), `configs/rwsc_v2.yaml` (the settings of the first C and D), `configs/final_runs.yaml` (runs per condition and seed, pairs for the reading rule).
 
 ## Configs
 

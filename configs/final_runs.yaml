@@ -1,0 +1,56 @@
+# Detector runs of the final comparison (D-023): one list per condition, seeds 0, 1, 2 in order.
+# Read by scripts/compare_seeds.py. Runs that do not exist yet are skipped and reported as missing.
+conditions:
+  A:
+    label: A real only
+    runs: [expA_real_only, expA_real_only_s1, expA_real_only_s2]
+  B:
+    label: B + multiplicative TIP
+    runs: [expB_multiplicative, expB_multiplicative_s1, expB_multiplicative_s2]
+  B+:
+    label: B+ + calibrated multiplicative
+    runs: [expBp_multcal, expBp_multcal_s1, expBp_multcal_s2]
+  C3:
+    label: C3 + RWSC-Fusion v3
+    runs: [expC_rwsc_v3, expC_rwsc_v3_s1, expC_rwsc_v3_s2]
+  D3:
+    label: D3 + concat ablation v3
+    runs: [expD_concat_v3, expD_concat_v3_s1, expD_concat_v3_s2]
+
+# First-version generators: single seed, kept as historical results (not part of the seed comparison).
+single_seed:
+  C v2:
+    label: C v2 + RWSC-Fusion (first version)
+    runs: [expC_rwsc]
+  D v2:
+    label: D v2 + concat ablation (first version)
+    runs: [expD_concat]
+
+# Optional conditions (brief Phase 7 and follow-ups), not part of the main comparison. Runs that do not
+# exist are skipped, so a condition may have fewer than three seeds.
+optional:
+  C3-g1:
+    label: C3-g1 + RWSC-Fusion v3, second generator instance (generator seed 1)
+    runs: [expC_rwsc_v3_g1, expC_rwsc_v3_g1_s1, expC_rwsc_v3_g1_s2]
+  E:
+    label: E + RWSC-Fusion v3 without edge attention
+    runs: [expE_rwsc_v3_noea, expE_rwsc_v3_noea_s1, expE_rwsc_v3_noea_s2]
+  F:
+    label: F + noise-matched calibrated multiplicative
+    runs: [expF_multnoise_cal, expF_multnoise_cal_s1, expF_multnoise_cal_s2]
+
+# Pairs for the reading rule: a difference is "supported" only if the seed ranges do not overlap.
+pairs:
+  - [A, B]
+  - [A, B+]
+  - [A, C3]
+  - [A, D3]
+  - [B, B+]      # isolates the calibration
+  - [B+, C3]     # isolates the network
+  - [C3, D3]     # isolates the RWSC module
+  - [B, C3]
+  - [C3, C3-g1]  # two instances of the same generator: generator-to-generator variation
+  - [B+, C3-g1]
+  - [C3-g1, D3]
+  - [C3, E]      # edge attention
+  - [B+, F]      # noise layer

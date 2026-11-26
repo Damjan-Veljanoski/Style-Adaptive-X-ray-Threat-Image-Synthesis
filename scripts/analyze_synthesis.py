@@ -6,7 +6,13 @@ Usage (from the repo root):
     python scripts/analyze_synthesis.py fid    set [...]   # FID/KID of item crops vs real PIDray item crops (GPU)
     python scripts/analyze_synthesis.py background --weights W [--name N]   # RWSC background preservation
     python scripts/analyze_synthesis.py panel  --weights W [--concat W2]    # side-by-side figure
-Sets are folder names under data/synth (e.g. multiplicative, rwsc, concat).
+Sets are folder names under data/synth (e.g. multiplicative, rwsc, concat). For `fid`, the name
+real_vs_real stands for a second, disjoint set of real train crops (a scale for the values).
+--tag _v3 writes style_comparison_v3.*, fid_kid_v3.csv, background_preservation_v3.csv and
+synthesis_side_by_side_v3.jpg instead of replacing the earlier files. Examples:
+    python scripts/analyze_synthesis.py fid real_vs_real multiplicative multiplicative_cal rwsc_v3 --tag _v3
+    python scripts/analyze_synthesis.py panel --weights runs/rwsc/rwsc/weights/last.pt --tag _v3 \
+        --calibration configs/calibration.yaml --more "RWSC v3 (C3)=runs/rwsc/rwsc_v3/weights/last.pt"
 """
 from __future__ import annotations
 
@@ -77,7 +83,7 @@ def synth_item_pixels(set_name: str, n_per_class: int = 300, seed: int = 0) -> d
     return out
 
 
-def cmd_style(sets: list[str]) -> None:
+def cmd_style(sets: list[str], tag: str = "") -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     groups = {"lab items (our scanner)": lab_item_pixels(), "real PIDray items": real_item_pixels()}
     for s in sets:
@@ -99,9 +105,9 @@ def cmd_style(sets: list[str]) -> None:
                          "hue_mean": px[cls][:, 0].mean(), "sat_mean": px[cls][:, 1].mean(),
                          "value_mean": px[cls][:, 2].mean()})
     fig.tight_layout()
-    fig.savefig(OUT / "style_comparison.png", dpi=120)
+    fig.savefig(OUT / f"style_comparison{tag}.png", dpi=120)
     df = pd.DataFrame(rows).round(1)
-    df.to_csv(OUT / "style_comparison.csv", index=False)
+    df.to_csv(OUT / f"style_comparison{tag}.csv", index=False)
     print(df.to_string(index=False))
 
 
@@ -162,10 +168,12 @@ def _crop(img: np.ndarray, box: tuple[float, float, float, float], margin: float
     return img[b0:b1, a0:a1]
 
 
-def real_crops(n_per_class: int = 1000, seed: int = 0) -> list[np.ndarray]:
-    """Crops around real knives/wrenches/scissors in PIDray train images (the realism reference)."""
+def real_crops(n_per_class: int = 1000, seed: int = 0, second: bool = False) -> list[np.ndarray]:
+    """Crops around real knives/wrenches/scissors in PIDray train images (the realism reference).
+    `second=True` returns a second set of the same size, disjoint from the reference (other instances of
+    the same classes): FID/KID between the two real sets gives the synthetic values a scale."""
     D = ROOT / "data" / "pidray_yolo"
-    rng = random.Random(seed)
+    rng, rng2 = random.Random(seed), random.Random(seed + 1)
     per = {i: [] for i in range(3)}
     for lp in sorted((D / "labels" / "train").glob("*.txt")):
         for line in lp.read_text().splitlines():
@@ -174,7 +182,11 @@ def real_crops(n_per_class: int = 1000, seed: int = 0) -> list[np.ndarray]:
                 per[int(c)].append((lp.stem, float(cx), float(cy), float(w), float(h)))
     crops = []
     for c in range(3):
-        for stem, cx, cy, w, h in rng.sample(per[c], n_per_class):
+        chosen = rng.sample(per[c], n_per_class)
+        if second:
+            first = set(chosen)
+            chosen = rng2.sample([b for b in per[c] if b not in first], n_per_class)
+        for stem, cx, cy, w, h in chosen:
             img = cv2.imread(str(D / "images" / "train" / f"{stem}.png"))
             H, W = img.shape[:2]
             crops.append(_crop(img, ((cx - w / 2) * W, (cy - h / 2) * H, (cx + w / 2) * W, (cy + h / 2) * H)))
@@ -188,15 +200,16 @@ def synth_crops(set_name: str) -> list[np.ndarray]:
             for r in meta.itertuples()]
 
 
-def cmd_fid(sets: list[str]) -> None:
+def cmd_fid(sets: list[str], tag: str = "") -> None:
+    """`sets` may include the name real_vs_real: a second, disjoint set of real train crops."""
     OUT.mkdir(parents=True, exist_ok=True)
     net = _inception()
     ref = _features(net, real_crops())
-    path = OUT / "fid_kid.csv"
+    path = OUT / f"fid_kid{tag}.csv"
     old = pd.read_csv(path) if path.exists() else pd.DataFrame()
     rows = []
     for s in sets:
-        f = _features(net, synth_crops(s))
+        f = _features(net, real_crops(second=True) if s == "real_vs_real" else synth_crops(s))
         kid, kid_std = _kid(ref, f)
         rows.append({"set": s, "n_synthetic": len(f), "n_real": len(ref), "FID": round(_fid(ref, f), 2),
                      "KID_x1000": round(kid * 1000, 2), "KID_std_x1000": round(kid_std * 1000, 2)})
@@ -208,9 +221,21 @@ def cmd_fid(sets: list[str]) -> None:
 
 # ----------------------------------------------------------------------------- background preservation
 
-def cmd_background(weights: str, name: str, n: int = 300) -> None:
+def ssim_map(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """Per-pixel SSIM of two grey images (0-255), standard settings: 11x11 Gaussian window with sigma 1.5,
+    K1 = 0.01, K2 = 0.03, L = 255 (Wang et al. 2004)."""
+    a, b = a.astype(np.float64), b.astype(np.float64)
+    blur = lambda x: cv2.GaussianBlur(x, (11, 11), 1.5)  # noqa: E731
+    mu_a, mu_b = blur(a), blur(b)
+    va, vb, cov = blur(a * a) - mu_a ** 2, blur(b * b) - mu_b ** 2, blur(a * b) - mu_a * mu_b
+    c1, c2 = (0.01 * 255) ** 2, (0.03 * 255) ** 2
+    return ((2 * mu_a * mu_b + c1) * (2 * cov + c2)) / ((mu_a ** 2 + mu_b ** 2 + c1) * (va + vb + c2))
+
+
+def cmd_background(weights: str, name: str, n: int = 300, tag: str = "") -> None:
     """How well the network keeps the bag unchanged outside the item (the paper's Table 1 measure):
-    MAE / PSNR between the raw network output and the bag on pixels > 8 px away from the item."""
+    MAE / PSNR / SSIM between the raw network output and the bag on pixels > 8 px away from the item.
+    The item is calibrated if the checkpoint was trained with calibrated items (D-021)."""
     from xray_tip.rwsc import Fuser
     OUT.mkdir(parents=True, exist_ok=True)
     fuser = Fuser(weights)
@@ -218,16 +243,18 @@ def cmd_background(weights: str, name: str, n: int = 300) -> None:
     pairs = S.load_pairings(ROOT / "data" / "synth" / "pairings.csv")[:n]
     errs = []
     for p in pairs:
-        bag, item, alpha, _ = S.place(p, items)
+        bag, item, alpha, _ = S.place(p, items, fuser.calibration)
         _, fused, sl = fuser(bag, item, alpha, return_crop=True)
         far = cv2.dilate((alpha[sl] > 0.01).astype(np.uint8), np.ones((17, 17), np.uint8)) == 0
         diff = np.abs(fused.astype(np.float32) - bag[sl].astype(np.float32))[far]
-        errs.append((diff.mean(), (diff ** 2).mean()))
+        ssim = ssim_map(cv2.cvtColor(fused, cv2.COLOR_BGR2GRAY), cv2.cvtColor(bag[sl], cv2.COLOR_BGR2GRAY))[far]
+        errs.append((diff.mean(), (diff ** 2).mean(), ssim.mean()))
     mae = float(np.mean([e[0] for e in errs]))
     mse = float(np.mean([e[1] for e in errs]))
     res = {"model": name, "n": len(errs), "MAE_outside_item": round(mae, 3),
-           "PSNR_outside_item_dB": round(10 * np.log10(255 ** 2 / mse), 2)}
-    path = OUT / "background_preservation.csv"
+           "PSNR_outside_item_dB": round(10 * np.log10(255 ** 2 / mse), 2),
+           "SSIM_outside_item": round(float(np.mean([e[2] for e in errs])), 4)}
+    path = OUT / f"background_preservation{tag}.csv"
     old = pd.read_csv(path) if path.exists() else pd.DataFrame()
     df = pd.concat([old[old.model != name] if len(old) else old, pd.DataFrame([res])])
     df.to_csv(path, index=False)
@@ -236,8 +263,11 @@ def cmd_background(weights: str, name: str, n: int = 300) -> None:
 
 # ----------------------------------------------------------------------------- side-by-side figure
 
-def cmd_panel(weights: str, concat: str | None, n: int = 6, seed: int = 3) -> None:
-    """Same item, bag and position rendered with every method; crops around the item."""
+def cmd_panel(weights: str | None, concat: str | None, n: int = 6, seed: int = 3, more: list[str] | None = None,
+              calibration: str | None = None, out_name: str = "synthesis_side_by_side.jpg") -> None:
+    """Same item, bag and position rendered with every method; crops around the item.
+    `more`: further networks as "label=weights.pt" columns; `calibration`: adds the calibrated
+    multiplicative composite (B+). Every network gets the items it was trained on (raw or calibrated)."""
     from xray_tip.rwsc import Fuser
     OUT.mkdir(parents=True, exist_ok=True)
     items = {i.instance_id: i for i in S.load_items()}
@@ -246,16 +276,24 @@ def cmd_panel(weights: str, concat: str | None, n: int = 6, seed: int = 3) -> No
     chosen = []
     for cls in CLASSES:
         chosen += rng.sample([p for p in pairs if p["cls"] == cls], n // 3)
-    fusers = {"RWSC-Fusion (C)": Fuser(weights)}
+    fusers = {}
+    if weights:
+        fusers["RWSC-Fusion (C)"] = Fuser(weights)
     if concat:
         fusers["concat ablation (D)"] = Fuser(concat)
+    for spec in more or []:
+        label, _, path = spec.partition("=")
+        fusers[label] = Fuser(path)
+    calib = S.load_calibration(calibration)
     rows = []
     for p in chosen:
         bag, item, alpha, box = S.place(p, items)
         cols = {"bag": bag, "alpha paste": S.blend(bag, item, alpha, "alpha"),
                 "multiplicative (B)": S.blend(bag, item, alpha, "multiplicative")}
+        if calib is not None:
+            cols["calibrated mult. (B+)"] = S.blend(bag, S.place(p, items, calib)[1], alpha, "multiplicative")
         for name, f in fusers.items():
-            cols[name] = f(bag, item, alpha)
+            cols[name] = f(bag, S.place(p, items, f.calibration)[1], alpha)
         tiles = []
         for name, img in cols.items():
             c = _crop(img, box, 0.35)
@@ -265,8 +303,8 @@ def cmd_panel(weights: str, concat: str | None, n: int = 6, seed: int = 3) -> No
     header = np.full((34, rows[0].shape[1], 3), 255, np.uint8)
     for k, name in enumerate(cols):
         cv2.putText(header, name, (k * 240 + 6, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 0, 0), 1)
-    cv2.imwrite(str(OUT / "synthesis_side_by_side.jpg"), np.vstack([header] + rows), [cv2.IMWRITE_JPEG_QUALITY, 93])
-    print(OUT / "synthesis_side_by_side.jpg")
+    cv2.imwrite(str(OUT / out_name), np.vstack([header] + rows), [cv2.IMWRITE_JPEG_QUALITY, 93])
+    print(OUT / out_name)
 
 
 if __name__ == "__main__":
@@ -276,12 +314,16 @@ if __name__ == "__main__":
     ap.add_argument("--weights")
     ap.add_argument("--concat")
     ap.add_argument("--name", default="rwsc")
+    ap.add_argument("--tag", default="", help="suffix of the output files, e.g. _v3 (keeps earlier results)")
+    ap.add_argument("--more", nargs="*", help='panel: further networks as "label=weights.pt"')
+    ap.add_argument("--calibration", help="panel: add the calibrated multiplicative composite (B+)")
     a = ap.parse_args()
     if a.command == "style":
-        cmd_style(a.sets)
+        cmd_style(a.sets, a.tag)
     elif a.command == "fid":
-        cmd_fid(a.sets)
+        cmd_fid(a.sets, a.tag)
     elif a.command == "background":
-        cmd_background(a.weights, a.name)
+        cmd_background(a.weights, a.name, tag=a.tag)
     else:
-        cmd_panel(a.weights, a.concat)
+        cmd_panel(a.weights, a.concat, more=a.more, calibration=a.calibration,
+                  out_name=f"synthesis_side_by_side{a.tag}.jpg")

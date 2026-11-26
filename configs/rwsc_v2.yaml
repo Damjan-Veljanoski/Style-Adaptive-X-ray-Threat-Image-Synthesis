@@ -1,0 +1,29 @@
+# v2 generator settings (runs/rwsc/rwsc and runs/rwsc/concat, 2026-10-24; experiments C v2 and D v2), kept so they stay reproducible:
+#   python scripts/train_rwsc.py --name <new name> --config configs/rwsc_v2.yaml [--fusion concat]
+# The current settings are in configs/rwsc.yaml.
+# RWSC-Fusion training (D-018). Unsupervised: no ground-truth fused images exist.
+fusion: rwsc          # rwsc = region-wise style control (experiment C); concat = ablation (experiment D)
+channels: 64          # encoder/fusion feature channels
+mid_channels: 32      # channels entering the encoder's EA-Dense block
+crop: 256             # paper resolution (256 x 256)
+batch: 8
+iterations: 12000     # 96,000 random (item, bag) triplets; the paper used 12,000 groups
+lr: 0.0001
+seed: 0
+amp: true             # bf16 autocast for the network (losses in fp32); about 1.9x faster on the RTX 5070
+workers: 6
+sample_every: 1000    # save a sample grid every N iterations
+w1: 1.0               # luminance-loss exponents; w1 + w2 = 2 as in the paper (fixed, not estimated)
+w2: 1.0
+lambda_ll: 30.0       # weight of the luminance loss; the paper's sum (1.0) lets the network recolour items and bag (L-016)
+lambda_bg: 0.0        # optional L1 to the bag outside the item (not in the paper); 0 = off
+
+# v3 options (D-020, D-021, L-017). The values below reproduce the v2 generators (runs/rwsc/rwsc, concat).
+calibration: null     # item exponents file (configs/calibration.yaml): items are calibrated before fusion; null = raw items
+ll_windows: [7]       # luminance-loss windows; [1, 3, 7] adds the per-pixel and 3x3 scales
+ll_eps: 0.0001        # eps inside the luminance loss; 1e-4 biases dark item pixels bright (L-019)
+lambda_grad: 0.0      # weight of the log-gradient term on the dilated item region; 0 = off
+grad_eps: 0.02        # epsilon inside the logarithms of the log-gradient term
+region_dilate: 7      # dilation (px) of the item mask for the log-gradient and region saturation terms
+csd: global           # saturation term: global (paper) | masked (correlation on the item region) | pointwise
+edge_attention: true  # false = ablation without the edge-attention module (D-006)

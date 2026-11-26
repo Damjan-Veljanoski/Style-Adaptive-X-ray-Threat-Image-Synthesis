@@ -19,6 +19,16 @@ Losses (Eq. 14-18):     L = L_LL + L_CSD + L_recon
              D_b = (1 - S_fb) / (1 - S_f), D_f = (1 - S_fb) / (1 - S_b), S = HSV saturation
     L_recon = |I_f - I~_f|_1 + |I_b - I~_b|_1
 The network has no down-sampling, so it trains on 256x256 crops and runs on any crop size.
+
+v2 (experiments C v2, D v2; configs/rwsc_v2.yaml): 30 * L_LL + L_CSD + L_recon on raw lab items (L-016).
+v3 (experiments C3, D3; configs/rwsc.yaml, D-020, D-021, D-024): the item I_f is calibrated first (raised
+to per-class, per-channel exponents, synthesis.calibrate_item), and the loss is
+    30 * L_LL(windows 1, 3, 7) + L_sat + L_recon + 10 * L_grad + 10 * L_bg
+    L_sat  = |(1 - S_fb) - (1 - S_f)(1 - S_b)| on the item mask dilated by 7 px (pointwise, replaces L_CSD)
+    L_grad = |grad log(I_fb + eps) - grad log(I_f * I_b + eps)| on the same region (from Eq. 3-4)
+    L_bg   = |I_fb - I_b| more than 3 px outside the item
+because the v2 losses constrain only 7x7 means and a scale-invariant correlation, which let the network
+dither and over-saturate the item (L-017). All v3 terms are options of `losses`, off by default.
 """
 from __future__ import annotations
 
@@ -47,9 +57,9 @@ class EdgeAttention(nn.Module):
 class EADense(nn.Module):
     """Four densely connected conv blocks; each sees all previous outputs and the edge-enhanced input."""
 
-    def __init__(self, cin: int, growth: int = 16, n: int = 4):
+    def __init__(self, cin: int, growth: int = 16, n: int = 4, ea: bool = True):
         super().__init__()
-        self.ea = EdgeAttention()
+        self.ea = EdgeAttention() if ea else nn.Identity()  # ea=False: the no-edge-attention ablation (D-006)
         self.blocks = nn.ModuleList(
             nn.Sequential(nn.Conv2d(2 * cin + i * growth, growth, 3, 1, 1), nn.LeakyReLU(0.2, True))
             for i in range(n))
@@ -63,8 +73,8 @@ class EADense(nn.Module):
         return torch.cat(feats, 1)
 
 
-def _stage(cin: int, cmid: int, cout: int, last_act: bool = True) -> nn.Sequential:
-    dense = EADense(cmid)
+def _stage(cin: int, cmid: int, cout: int, last_act: bool = True, ea: bool = True) -> nn.Sequential:
+    dense = EADense(cmid, ea=ea)
     layers = [nn.Conv2d(cin, cmid, 3, 1, 1), nn.LeakyReLU(0.2, True), dense, nn.Conv2d(dense.cout, cout, 3, 1, 1)]
     if last_act:
         layers.append(nn.LeakyReLU(0.2, True))
@@ -106,13 +116,13 @@ class ConcatFusion(nn.Module):
 
 
 class FusionNet(nn.Module):
-    def __init__(self, fusion: str = "rwsc", c: int = 64, cmid: int = 32):
+    def __init__(self, fusion: str = "rwsc", c: int = 64, cmid: int = 32, ea: bool = True):
         super().__init__()
         self.fusion_type = fusion
-        self.encoder = _stage(3, cmid, c)
+        self.encoder = _stage(3, cmid, c, ea=ea)
         self.fusion = RWSCModule(c) if fusion == "rwsc" else ConcatFusion(c)
-        self.dec_rec = _stage(c, c, 3, last_act=False)
-        self.dec_fused = _stage(c, c, 3, last_act=False)
+        self.dec_rec = _stage(c, c, 3, last_act=False, ea=ea)
+        self.dec_fused = _stage(c, c, 3, last_act=False, ea=ea)
 
     def forward(self, i_f, i_b, m):
         ff, fb = self.encoder(i_f), self.encoder(i_b)
@@ -122,12 +132,13 @@ class FusionNet(nn.Module):
 
 # ----------------------------------------------------------------------------- losses
 
-def _local_mean(x):
-    return F.avg_pool2d(x, 7, 1, 3, count_include_pad=False)
+def _local_mean(x, win: int = 7):
+    """Mean over a win x win window; win = 1 is the pixel itself."""
+    return x if win == 1 else F.avg_pool2d(x, win, 1, win // 2, count_include_pad=False)
 
 
-def _log_l(x, y, w: float = 1.0, eps: float = 1e-4):
-    mx, my = _local_mean(x), _local_mean(y)
+def _log_l(x, y, w: float = 1.0, eps: float = 1e-4, win: int = 7):
+    mx, my = _local_mean(x, win), _local_mean(y, win)
     return torch.log((2 * mx * my + eps) / (mx.clamp_min(1e-4) ** (4 * w) + my ** 2 + eps))
 
 
@@ -142,22 +153,152 @@ def _cc(a, b, eps: float = 1e-6):
     return (a * b).sum(1) / (a.norm(dim=1) * b.norm(dim=1) + eps)
 
 
+def _cc_masked(a, b, region, eps: float = 1e-6):
+    """Correlation coefficient over the pixels where `region` is 1 (per sample)."""
+    a, b, r = a.flatten(1), b.flatten(1), region.flatten(1)
+    n = r.sum(1, keepdim=True).clamp_min(1.0)
+    a = (a - (a * r).sum(1, keepdim=True) / n) * r
+    b = (b - (b * r).sum(1, keepdim=True) / n) * r
+    return (a * b).sum(1) / (a.norm(dim=1) * b.norm(dim=1) + eps)
+
+
+def _dilate(m, r: int):
+    """Binary mask grown by r pixels (square structuring element)."""
+    return m if r <= 0 else F.max_pool2d(m, 2 * r + 1, 1, r)
+
+
+def _log_grad(i_f, i_b, fused, region, eps: float = 0.02):
+    """Log-gradient term (from the paper's Eq. 3-4, log I_fb = log I_f + log I_b): L1 between the spatial
+    gradients of log(fused + eps) and of log(I_f * I_b + eps), on neighbouring pixel pairs inside `region`.
+    It is zero for the multiplicative composite and ties the fused image's edges and texture to the item's and
+    the bag's, which local means cannot do (L-017). eps keeps noise in near-black pixels from dominating."""
+    d = torch.log(fused + eps) - torch.log(i_f * i_b + eps)  # gradient of a difference = difference of gradients
+    rx, ry = region[..., :, 1:] * region[..., :, :-1], region[..., 1:, :] * region[..., :-1, :]
+    gx = ((d[..., :, 1:] - d[..., :, :-1]).abs() * rx).sum() / (3 * rx.sum() + 1)
+    gy = ((d[..., 1:, :] - d[..., :-1, :]).abs() * ry).sum() / (3 * ry.sum() + 1)
+    return gx + gy
+
+
 def losses(i_f, i_b, fused, rec_f, rec_b, w1: float = 1.0, w2: float = 1.0, m=None,
-           lam_ll: float = 1.0, lam_bg: float = 0.0) -> dict:
-    """Paper losses (lam_ll = 1, lam_bg = 0). lam_ll > 1 weights the luminance loss more; lam_bg > 0 adds an
-    L1 term keeping the output equal to the bag more than 3 px outside the item mask `m` (not in the paper, L-016)."""
-    l_ll = 1 - (_log_l(i_f, fused, w1) + _log_l(i_b, fused, w2)).mean()
+           lam_ll: float = 1.0, lam_bg: float = 0.0, ll_windows: tuple[int, ...] = (7,), lam_grad: float = 0.0,
+           grad_eps: float = 0.02, region_dilate: int = 7, csd: str = "global", ll_eps: float = 1e-4) -> dict:
+    """Paper losses with the defaults (lam_ll = 1, lam_bg = 0, one 7x7 luminance window, global L_CSD).
+
+    Options, none of them in the paper (L-016, L-017, D-020):
+        lam_ll > 1       weights the luminance loss more.
+        lam_bg > 0       adds an L1 term keeping the output equal to the bag more than 3 px outside the mask `m`.
+        ll_windows       the luminance loss is averaged over these window sizes; (1, 3, 7) adds the per-pixel
+                         (window 1) and 3x3 scales, so texture inside a 7x7 window is constrained too.
+        ll_eps           eps inside the luminance loss. With 1e-4 the optimum for dark item values (below
+                         about 0.05, common for calibrated metal) is several times brighter than I_f * I_b;
+                         a smaller eps moves it back to the composite (L-019, scripts/check_rwsc_losses.py).
+        lam_grad > 0     adds the log-gradient term (_log_grad) on the item mask dilated by `region_dilate` px.
+        csd              "global": the paper's correlation over the whole crop; "masked": the same correlation
+                         over the dilated item region only; "pointwise": |(1 - S_fb) - (1 - S_f)(1 - S_b)| on
+                         that region (no scale invariance, so a stronger saturation contrast is not rewarded).
+    `i_f` is the item image the network sees: the calibrated item when calibration is on (D-021)."""
+    l_ll = sum(1 - (_log_l(i_f, fused, w1, ll_eps, k) + _log_l(i_b, fused, w2, ll_eps, k)).mean()
+               for k in ll_windows) / len(ll_windows)
     s_f, s_b, s_fb = _saturation(i_f), _saturation(i_b), _saturation(fused)
-    d_b = (1 - s_fb) / (1 - s_f).clamp_min(0.05)
-    d_f = (1 - s_fb) / (1 - s_b).clamp_min(0.05)
-    l_csd = 1 - (_cc(d_f, 1 - s_f) + _cc(d_b, 1 - s_b)).mean() / 2
+    region = _dilate(m, region_dilate) if (csd != "global" or lam_grad > 0) else None
+    if csd == "pointwise":
+        l_csd = (((1 - s_fb) - (1 - s_f) * (1 - s_b)).abs() * region).sum() / (region.sum() + 1)
+    else:
+        d_b = (1 - s_fb) / (1 - s_f).clamp_min(0.05)
+        d_f = (1 - s_fb) / (1 - s_b).clamp_min(0.05)
+        if csd == "masked":
+            l_csd = 1 - (_cc_masked(d_f, 1 - s_f, region) + _cc_masked(d_b, 1 - s_b, region)).mean() / 2
+        elif csd == "global":
+            l_csd = 1 - (_cc(d_f, 1 - s_f) + _cc(d_b, 1 - s_b)).mean() / 2
+        else:
+            raise ValueError(csd)
     l_rec = (rec_f - i_f).abs().mean() + (rec_b - i_b).abs().mean()
     l_bg = fused.new_zeros(())
     if lam_bg > 0:
         outside = 1 - F.max_pool2d(m, 7, 1, 3)
         l_bg = ((fused - i_b).abs() * outside).sum() / (3 * outside.sum() + 1)
-    return {"total": lam_ll * l_ll + l_csd + l_rec + lam_bg * l_bg, "ll": l_ll, "csd": l_csd, "recon": l_rec,
-            "bg": l_bg}
+    l_grad = fused.new_zeros(())
+    if lam_grad > 0:
+        l_grad = _log_grad(i_f, i_b, fused, region, grad_eps)
+    return {"total": lam_ll * l_ll + l_csd + l_rec + lam_bg * l_bg + lam_grad * l_grad, "ll": l_ll, "csd": l_csd,
+            "recon": l_rec, "bg": l_bg, "grad": l_grad}
+
+
+def loss_options(cfg: dict) -> dict:
+    """Keyword arguments for `losses` from a configs/rwsc.yaml dictionary (missing keys = v2 behaviour)."""
+    return {"w1": cfg["w1"], "w2": cfg["w2"], "lam_ll": cfg.get("lambda_ll", 1.0), "lam_bg": cfg.get("lambda_bg", 0.0),
+            "ll_windows": tuple(cfg.get("ll_windows", [7])), "lam_grad": cfg.get("lambda_grad", 0.0),
+            "grad_eps": cfg.get("grad_eps", 0.02), "region_dilate": cfg.get("region_dilate", 7),
+            "csd": cfg.get("csd", "global"), "ll_eps": float(cfg.get("ll_eps", 1e-4))}
+
+
+# ----------------------------------------------------------------------------- optional adversarial style term
+
+class PatchDiscriminator(nn.Module):
+    """Small patch discriminator for the optional adversarial style term (brief Phase 7; not part of v3).
+
+    Three stride-2 convolutions and a 3x3 head give one real/fake score per 8x8 cell, each seeing about
+    38x38 pixels: local texture, noise and colour, not whole object shapes (real PIDray items have other
+    shapes than the lab items, which the generator cannot change)."""
+
+    def __init__(self, c: int = 48):
+        super().__init__()
+        self.net = nn.Sequential(
+            nn.Conv2d(3, c, 4, 2, 1), nn.LeakyReLU(0.2, True),
+            nn.Conv2d(c, 2 * c, 4, 2, 1), nn.InstanceNorm2d(2 * c), nn.LeakyReLU(0.2, True),
+            nn.Conv2d(2 * c, 4 * c, 4, 2, 1), nn.InstanceNorm2d(4 * c), nn.LeakyReLU(0.2, True),
+            nn.Conv2d(4 * c, 1, 3, 1, 1))
+
+    def forward(self, x):
+        return self.net(x)
+
+
+def adversarial_losses(d_real, d_fake, m_real, m_fake) -> tuple[torch.Tensor, torch.Tensor]:
+    """Least-squares GAN losses on item regions only. `d_*` are patch scores, `m_*` item masks at full
+    resolution; a score cell counts if it contains item pixels. Returns (discriminator loss for real and a
+    detached fake batch, generator loss for the fake batch)."""
+    wr, wf = F.max_pool2d(m_real, 8), F.max_pool2d(m_fake, 8)
+    mean = lambda v, w: (v * w).sum() / (w.sum() + 1)  # noqa: E731
+    return mean((d_real - 1) ** 2, wr) + mean(d_fake ** 2, wf), mean((d_fake - 1) ** 2, wf)
+
+
+class RealItemDataset(torch.utils.data.Dataset):
+    """256x256 crops of real PIDray train images around a knife, wrench or scissors, with the instance
+    masks of all three classes in the crop: the "real" side of the adversarial style term. Only images of
+    our own train split are used (no validation or test image, D-005)."""
+
+    NAMES = ("Knife", "Wrench", "Scissors")
+
+    def __init__(self, size: int = 256, length: int = 100000, seed: int = 0):
+        d = json.loads((ROOT / "pidray" / "annotations" / "xray_train.json").read_text())
+        ours = set((ROOT / "data" / "pidray_yolo" / "splits" / "train.txt").read_text().split())
+        cats = {c["id"] for c in d["categories"] if c["name"] in self.NAMES}
+        ims = {i["id"]: i for i in d["images"]}
+        self.by_image: dict[str, list] = {}
+        for a in d["annotations"]:
+            im = ims[a["image_id"]]
+            if a["category_id"] in cats and a["segmentation"] and im["file_name"] in ours \
+                    and min(im["width"], im["height"]) >= size:
+                self.by_image.setdefault(im["file_name"], []).append((a["bbox"], a["segmentation"]))
+        self.files, self.size, self.length, self.seed = sorted(self.by_image), size, length, seed
+
+    def __len__(self):
+        return self.length
+
+    def __getitem__(self, idx):
+        rng = random.Random(self.seed * 7_000_003 + idx)
+        name = rng.choice(self.files)
+        img = cv2.imread(str(ROOT / "pidray" / "train" / name))
+        H, W = img.shape[:2]
+        m = np.zeros((H, W), np.uint8)
+        for _, seg in self.by_image[name]:
+            for poly in seg:
+                cv2.fillPoly(m, [np.round(np.array(poly).reshape(-1, 2)).astype(np.int32)], 1)
+        x, y, w, h = rng.choice(self.by_image[name])[0]
+        s = self.size
+        x0 = int(min(max(x + w / 2 - s / 2 + rng.randint(-20, 20), 0), W - s))
+        y0 = int(min(max(y + h / 2 - s / 2 + rng.randint(-20, 20), 0), H - s))
+        return to_tensor(img[y0:y0 + s, x0:x0 + s]), torch.from_numpy(m[y0:y0 + s, x0:x0 + s].astype(np.float32))[None]
 
 
 # ----------------------------------------------------------------------------- training data
@@ -166,12 +307,17 @@ class TripletDataset(torch.utils.data.Dataset):
     """Random (item, bag, mask) triplets as 256x256 crops around a randomly placed lab item.
 
     Bags: PIDray train-split images with none of our classes (D-005). Items: hand-labelled lab
-    items (D-016). Placement follows the synthesis protocol (random rotation/flip, bag region)."""
+    items (D-016). Placement follows the synthesis protocol (random rotation/flip, bag region).
+    With `calibration` (synthesis.load_calibration) every item is raised to its class's exponents first
+    (D-021), so the network sees the same calibrated items as at rendering time. The random choices do
+    not depend on it: the same seed gives the same triplets with and without calibration."""
 
-    def __init__(self, backgrounds: list[str], size: int = 256, length: int = 100000, seed: int = 0):
+    def __init__(self, backgrounds: list[str], size: int = 256, length: int = 100000, seed: int = 0,
+                 calibration: dict | None = None):
         from xray_tip import synthesis as S
         self.bgs, self.size, self.length, self.seed = backgrounds, size, length, seed
         self.items = S.load_items()
+        self.calibration = calibration
 
     def __len__(self):
         return self.length
@@ -206,6 +352,8 @@ class TripletDataset(torch.utils.data.Dataset):
         cy0 = min(max(y0 + h // 2 - size // 2 + rng.randint(-20, 20), 0), H - size)
         cx0, cy0 = min(cx0, x0), min(cy0, y0)
         cx0, cy0 = max(cx0, x0 + w - size), max(cy0, y0 + h - size)
+        if self.calibration is not None:
+            img = S.calibrate_item(img, self.calibration[it.cls])
         canvas = np.full((H, W, 3), 255, np.uint8)
         alpha = np.zeros((H, W), np.float32)
         canvas[y0:y0 + h, x0:x0 + w], alpha[y0:y0 + h, x0:x0 + w] = img, a
@@ -230,11 +378,13 @@ class Fuser:
     Runs on a crop around the item (at least 256x256, native resolution) and pastes the result
     back; pixels more than a few px outside the item keep the original bag values."""
 
-    def __init__(self, weights: str | Path, device: str = "cuda"):
+    def __init__(self, weights: str | Path, device: str | None = None):
+        device = device or ("cuda" if torch.cuda.is_available() else "cpu")
         ck = torch.load(weights, map_location=device, weights_only=False)
         self.net = FusionNet(**ck["model_args"]).to(device).eval()
         self.net.load_state_dict(ck["state_dict"])
         self.device = device
+        self.calibration = ck.get("calibration")  # exponents the network was trained with (None = raw items)
 
     @torch.no_grad()
     def __call__(self, bag: np.ndarray, item: np.ndarray, alpha: np.ndarray, return_crop: bool = False):
@@ -257,6 +407,8 @@ class Fuser:
         return (out, fused, sl) if return_crop else out
 
 
-def save_checkpoint(path: Path, net: FusionNet, model_args: dict, it: int) -> None:
+def save_checkpoint(path: Path, net: FusionNet, model_args: dict, it: int, calibration: dict | None = None) -> None:
+    """`calibration`: the item exponents used in training, stored so rendering can check it uses the same."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    torch.save({"state_dict": net.state_dict(), "model_args": model_args, "iteration": it}, path)
+    torch.save({"state_dict": net.state_dict(), "model_args": model_args, "iteration": it,
+                "calibration": calibration}, path)
