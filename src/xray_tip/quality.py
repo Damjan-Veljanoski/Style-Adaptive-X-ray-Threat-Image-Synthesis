@@ -1,12 +1,23 @@
 """Item-region statistics shared by the quality checks and analyses (L-017).
 
-Used by scripts/check_synth_quality.py (gates G1-G3), analyze_fusion_metrics.py,
-analyze_item_stats_by_split.py and eval_rwsc_colour.py.
+Used by notebook 03 (calibration fit), 04 (colour check of the fusion networks), 06 (synthesis quality,
+gates G1-G3, fusion metrics) and 08 (real item statistics per split).
 """
 from __future__ import annotations
 
 import cv2
 import numpy as np
+
+# Our class names (D-002) -> PIDray category names in the COCO annotation files.
+PIDRAY_NAMES = {"knife": "Knife", "wrench": "Wrench", "scissors": "Scissors"}
+
+
+def polygon_mask(shape: tuple[int, ...], segmentation: list) -> np.ndarray:
+    """uint8 0/1 mask of a PIDray instance: every polygon of its COCO `segmentation` filled."""
+    m = np.zeros(shape[:2], np.uint8)
+    for poly in segmentation:
+        cv2.fillPoly(m, [np.round(np.array(poly).reshape(-1, 2)).astype(np.int32)], 1)
+    return m
 
 
 def hsv_stats(px: np.ndarray) -> dict:

@@ -10,6 +10,8 @@ Blending methods (all at the bag's native resolution, mask feathered by ~1 px, D
                      (full transmission) are neutral. Experiment B.
     alpha            out = item inside the mask: naive copy-paste, for figures only.
     rwsc / concat    learned fusion, see xray_tip.rwsc (experiments C and D).
+
+`render_set` renders a whole set from the pairing file (notebook 05).
 """
 from __future__ import annotations
 
@@ -76,13 +78,17 @@ def bag_mask(bag: np.ndarray) -> np.ndarray:
 
 
 def real_long_sides(labels_dir: Path, img_dir: Path) -> dict[str, np.ndarray]:
-    """Long side (pixels) of the real PIDray training boxes per class: the target size distribution."""
+    """Long side (pixels) of the real PIDray training boxes per class: the target size distribution.
+    Image sizes are read from the PNG headers (same values as decoding the images, about 15x faster)."""
+    from PIL import Image
+
     out = {c: [] for c in CLASSES}
     for lp in sorted(labels_dir.glob("*.txt")):
         lines = [l for l in lp.read_text().split("\n") if l.strip()]
         if not lines:
             continue
-        h, w = cv2.imread(str(img_dir / f"{lp.stem}.png"), cv2.IMREAD_GRAYSCALE).shape
+        with Image.open(img_dir / f"{lp.stem}.png") as im:
+            w, h = im.size
         for line in lines:
             c, _, _, bw, bh = line.split()
             out[CLASSES[int(c)]].append(max(float(bw) * w, float(bh) * h))
@@ -284,3 +290,67 @@ def write_dataset(out_dir: Path, real_yolo_dir: Path) -> Path:
                  f"train:\n  - images/train\n  - {(out_dir / 'images').resolve().as_posix()}\n"
                  f"val: images/val\nnames:\n{names}\n")
     return p
+
+
+# ----------------------------------------------------------------------------- rendering a set
+
+METHODS = ["multiplicative", "multiplicative_noise", "alpha", "rwsc", "concat"]
+
+
+def render_set(method: str, out_dir: str | Path, pairings: str | Path = ROOT / "data" / "synth" / "pairings.csv",
+               real_yolo_dir: str | Path = ROOT / "data" / "pidray_yolo", weights: str | Path | None = None,
+               calibration: str | Path | None = None, limit: int | None = None, overwrite: bool = False,
+               progress_every: int = 500) -> Path:
+    """Render a synthetic training set from the pairing file (the generation entry point, D-017).
+
+    `method`: multiplicative (B; B+ with `calibration`), multiplicative_noise (F), alpha (figures only), or
+    rwsc / concat with the network `weights` (C, D). `calibration`: configs/calibration.yaml for calibrated
+    items (D-021); None = raw items. For a network it must equal the calibration stored in its checkpoint.
+    `limit`: only the first N pairings. An existing `out_dir` is refused unless `overwrite` is True.
+
+    Writes images/*.png, labels/*.txt (YOLO, from the transformed mask, so identical for every method),
+    meta.csv (pairing row + method, pixel box, image size, overlap density; background repo-relative,
+    L-023), data.yaml (real PIDray train + this set, real val) and, with calibration, a copy of the
+    calibration file. Returns `out_dir`."""
+    if method not in METHODS:
+        raise ValueError(f"unknown method {method!r}; choose one of {METHODS}")
+    out = Path(out_dir)
+    if out.exists() and any(out.iterdir()):
+        if not overwrite:  # never silently replace a rendered set
+            raise FileExistsError(f"{to_repo_path(out)} exists: choose a new output folder, or pass overwrite=True")
+        import shutil
+        shutil.rmtree(out)
+    (out / "images").mkdir(parents=True, exist_ok=True)
+    (out / "labels").mkdir(parents=True, exist_ok=True)
+    calib = load_calibration(calibration)  # None = raw items (the original B, C, D sets)
+    if calib is not None:
+        (out / "calibration.yaml").write_text(Path(calibration).read_text())  # exact exponents used for this set
+    items = {i.instance_id: i for i in load_items()}
+    pairs = load_pairings(Path(pairings))[:limit]
+    fuser = None
+    if method in ("rwsc", "concat"):
+        if weights is None:
+            raise ValueError(f"method {method!r} needs the network weights")
+        from xray_tip.rwsc import Fuser
+        fuser = Fuser(weights)
+        # the network must see the items it was trained on: calibrated weights need a calibration and vice versa
+        assert fuser.calibration == calib, (f"calibration mismatch: weights trained with {fuser.calibration}, "
+                                            f"render called with {calib}")
+    meta = []
+    for k, p in enumerate(pairs):
+        bag, item, alpha, box = place(p, items, calib)
+        img = fuser(bag, item, alpha) if fuser else blend(bag, item, alpha, method)
+        H, W = bag.shape[:2]
+        cv2.imwrite(str(out / "images" / f"{p['sample_id']}.png"), img)
+        (out / "labels" / f"{p['sample_id']}.txt").write_text(yolo_line(p["cls"], box, W, H))
+        meta.append({**p, "background": to_repo_path(p["background"]), "method": method, "box_x0": box[0],
+                     "box_y0": box[1], "box_x1": box[2], "box_y1": box[3], "img_w": W, "img_h": H,
+                     "overlap_density": round(overlap_density(bag, alpha), 4)})
+        if progress_every and (k + 1) % progress_every == 0:
+            print(f"{k + 1}/{len(pairs)}", flush=True)
+    with open(out / "meta.csv", "w", newline="", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, fieldnames=list(meta[0].keys()))
+        w.writeheader()
+        w.writerows(meta)
+    write_dataset(out, Path(real_yolo_dir))
+    return out

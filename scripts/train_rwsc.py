@@ -30,7 +30,6 @@ import torch
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
 from xray_tip.paths import pick_device  # noqa: E402
 from xray_tip.rwsc import (FusionNet, PatchDiscriminator, RealItemDataset, TripletDataset,  # noqa: E402
                            adversarial_losses, loss_options, losses, save_checkpoint, to_bgr)

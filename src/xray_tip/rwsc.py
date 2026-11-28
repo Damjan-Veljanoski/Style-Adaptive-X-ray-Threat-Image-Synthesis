@@ -193,7 +193,7 @@ def losses(i_f, i_b, fused, rec_f, rec_b, w1: float = 1.0, w2: float = 1.0, m=No
                          (window 1) and 3x3 scales, so texture inside a 7x7 window is constrained too.
         ll_eps           eps inside the luminance loss. With 1e-4 the optimum for dark item values (below
                          about 0.05, common for calibrated metal) is several times brighter than I_f * I_b;
-                         a smaller eps moves it back to the composite (L-019, scripts/check_rwsc_losses.py).
+                         a smaller eps moves it back to the composite (L-019, loss checks in notebook 04).
         lam_grad > 0     adds the log-gradient term (_log_grad) on the item mask dilated by `region_dilate` px.
         csd              "global": the paper's correlation over the whole crop; "masked": the same correlation
                          over the dilated item region only; "pointwise": |(1 - S_fb) - (1 - S_f)(1 - S_b)| on

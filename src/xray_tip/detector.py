@@ -47,7 +47,7 @@ def check_cuda() -> dict:
     import torch
 
     assert torch.cuda.is_available(), (
-        "CUDA is not available. Activate the xray-tip conda env and check that torch is the +cu128 build "
+        "CUDA is not available. Run inside the project environment (`uv sync`, then `uv run ...` or the .venv kernel) and check that torch is the +cu128 build "
         f"(found torch {torch.__version__}).")
     x = torch.randn(1024, 1024, device="cuda")
     assert torch.isfinite(x @ x).all(), "GPU matmul produced invalid values"
@@ -72,7 +72,7 @@ def new_run_dir(name: str, project: str | Path = ROOT / "runs" / "detect", overw
 
 def snapshot(run_dir: Path, cfg_path: Path, data_dir: Path, overrides: dict | None = None) -> dict:
     """Save settings, data split info, package versions, GPU and git state next to the results.
-    `overrides` (e.g. {"seed": 1} from run_detector.py --seed, D-023) are settings that differ from the
+    `overrides` (e.g. {"seed": 1} for a repeated seed, notebook 07, D-023) are settings that differ from the
     config file for this run; they are saved as snapshot/overrides.json and shown in summary.md."""
     snap = run_dir / "snapshot"
     snap.mkdir(exist_ok=True)

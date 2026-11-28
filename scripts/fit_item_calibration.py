@@ -31,7 +31,6 @@ import pandas as pd  # noqa: E402
 import yaml  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
 from xray_tip import synthesis as S  # noqa: E402
 
 OUT = ROOT / "runs" / "analysis"

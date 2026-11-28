@@ -23,7 +23,6 @@ import torch
 import torch.nn.functional as F
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts"))
 from xray_tip.rwsc import TripletDataset, _cc, _saturation, losses  # noqa: E402
 from xray_tip.synthesis import load_calibration  # noqa: E402

@@ -17,7 +17,6 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
 from xray_tip.detector import (TEST_SETS, check_cuda, error_gallery, evaluate, load_config,  # noqa: E402
                                new_run_dir, snapshot, train, write_summary)
 

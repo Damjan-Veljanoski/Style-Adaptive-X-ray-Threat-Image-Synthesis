@@ -30,7 +30,6 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
 from xray_tip import synthesis as S  # noqa: E402
 from xray_tip.paths import pick_device  # noqa: E402
 

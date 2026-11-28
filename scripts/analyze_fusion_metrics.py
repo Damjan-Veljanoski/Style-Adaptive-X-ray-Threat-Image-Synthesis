@@ -34,7 +34,6 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts"))
 from xray_tip import synthesis as S  # noqa: E402
 from xray_tip.quality import hf_energy  # noqa: E402

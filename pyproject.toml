@@ -1,0 +1,44 @@
+[project]
+name = "xray-tip"
+version = "1.0.0"
+description = "Style-adaptive X-ray threat image synthesis: lab-scanned threat items inserted into PIDray bags with RWSC-Fusion, and a detector trained on the result (COSC 635, Fall 2026, Project 3)."
+readme = "README.md"
+requires-python = ">=3.11,<3.12"
+# Direct dependencies, pinned to the versions the results were produced with (Windows 11, RTX 5070).
+dependencies = [
+    "torch==2.11.0",           # CUDA 12.8 build on Windows and Linux, default build on macOS (see tool.uv.sources)
+    "torchvision==0.26.0",
+    "ultralytics==8.4.175",    # YOLO26s detector
+    "albumentations==2.0.8",   # JPEG-compression augmentation of training images
+    "opencv-python==5.0.0.93",
+    "numpy==2.4.6",
+    "pandas==3.0.6",
+    "scipy==1.17.1",           # matrix square root of the FID
+    "matplotlib==3.11.2",
+    "pyyaml==6.0.3",
+    "tqdm==4.70.1",
+    "pillow==12.3.0",
+    "tabulate==0.10.0",        # pandas.DataFrame.to_markdown
+    # notebooks
+    "ipykernel==7.4.0",
+    "jupyterlab==4.6.4",
+    "ipywidgets==8.1.9",
+    "nbconvert==7.17.1",
+    "nbclient==0.11.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.10,<0.14"]
+build-backend = "uv_build"
+
+# PyTorch: the RTX 5070 needs CUDA 12.8 or newer, and the plain PyPI wheel on Windows is CPU-only.
+# Windows and Linux therefore take torch and torchvision from the CUDA 12.8 index; macOS has no CUDA
+# builds and takes the default PyPI wheels (Apple MPS or CPU).
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu128", marker = "sys_platform == 'linux' or sys_platform == 'win32'" }]
+torchvision = [{ index = "pytorch-cu128", marker = "sys_platform == 'linux' or sys_platform == 'win32'" }]

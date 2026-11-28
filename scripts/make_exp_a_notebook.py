@@ -49,7 +49,6 @@ from pathlib import Path
 ROOT = Path.cwd().resolve()
 if not (ROOT / "configs").exists():  # notebook started from notebooks/
     ROOT = ROOT.parent
-sys.path.insert(0, str(ROOT / "src"))
 
 import pandas as pd
 from IPython.display import Image, Markdown, display
