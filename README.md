@@ -16,7 +16,7 @@ The shortest path to the demo (details for each operating system in [Setup](#set
 2. Clone this repository and run `uv sync` in it (installs Python 3.11 and every package from `uv.lock`).
 3. Download `pidray.zip` and `xray_tip_artifacts.zip` from the [Google Drive folder "rwsc"](https://drive.google.com/drive/folders/1e0Y8jLstm2m9PeiZoF5zKk0l12A0lyI8?usp=sharing) into the repository folder and extract both there ([Download the data and trained models](#download-the-data-and-trained-models)).
 4. Run `uv run jupyter lab` and open `notebooks/00_setup_and_data_check.ipynb`: it checks that everything is in place.
-5. Run `notebooks/02_pidray_dataset.ipynb` once (builds the YOLO version of PIDray, about 1-2 min).
+5. Run `notebooks/02_pidray_dataset.ipynb` once (builds the YOLO version of PIDray, under 1 min).
 6. Open `notebooks/09_demo_pipeline.ipynb`, change the settings cell, and run all cells.
 
 ## Requirements
@@ -78,7 +78,7 @@ uv run jupyter lab
 
 ### Linux (bash)
 
-*Not run: the team ran the project on Windows only; these commands follow the uv documentation and the same lock file.* The lock file installs the CUDA 12.8 build of PyTorch (x86_64 and aarch64 wheels); you need an NVIDIA driver that supports CUDA 12.8.
+*Tested on Ubuntu 26.04 under WSL2 on the same machine (RTX 5070): uv install, clone (from a local copy), `uv sync`, the check line (prints `2.11.0+cu128 True`), extraction with `python3 -m zipfile` and notebooks 00, 02 and 09 run with `nbconvert`; `jupyter lab` itself was not started there. Native Linux was not tested.* The lock file installs the CUDA 12.8 build of PyTorch (x86_64 and aarch64 wheels); you need an NVIDIA driver that supports CUDA 12.8.
 
 ```bash
 curl -LsSf https://astral.sh/uv/install.sh | sh
@@ -130,14 +130,21 @@ tar -xf pidray.zip
 tar -xf xray_tip_artifacts.zip
 ```
 
-macOS and Linux *(not run)*:
+macOS and Linux *(`unzip` not run: it was not installed on our Linux test system; the Python alternative below was run there)*:
 
 ```bash
 unzip pidray.zip
 unzip xray_tip_artifacts.zip
 ```
 
-Optionally check the downloads before extracting. Windows (run): `Get-FileHash pidray.zip -Algorithm SHA256`; macOS *(not run)*: `shasum -a 256 pidray.zip xray_tip_artifacts.zip`; Linux *(not run)*: `sha256sum pidray.zip xray_tip_artifacts.zip`. Compare with the table above.
+If `unzip` is not installed (as on a fresh Ubuntu), Python's built-in module does the same:
+
+```bash
+python3 -m zipfile -e pidray.zip .
+python3 -m zipfile -e xray_tip_artifacts.zip .
+```
+
+Optionally check the downloads before extracting. Windows (run): `Get-FileHash pidray.zip -Algorithm SHA256`; macOS *(not run)*: `shasum -a 256 pidray.zip xray_tip_artifacts.zip`; Linux (run): `sha256sum pidray.zip xray_tip_artifacts.zip`. Compare with the table above.
 
 After extracting, the repository looks like this:
 
@@ -182,8 +189,8 @@ Ten notebooks in `notebooks/`, in pipeline order. With the default settings each
 |---|---|---|---|---|---|
 | 00 | `00_setup_and_data_check` | environment and device; checklist of every file from the Drive bundle | nothing | seconds | none |
 | 01 | `01_lab_item_library` | raw scans, hand-drawn polygons, masks, cutouts; rebuild of `data/lab/`; the 44 items | git only | seconds | `REBUILD` |
-| 02 | `02_pidray_dataset` | PIDray to YOLO, splits, leakage rule, label check | `pidray/` | seconds; first build 1-2 min | `REBUILD` |
-| 03 | `03_synthesis_protocol` | bag region, size distribution, geometry, pairing file, item calibration | `pidray/`, notebook 02 | about 10 s | `MAKE_PAIRINGS`, `FIT_CALIBRATION` |
+| 02 | `02_pidray_dataset` | PIDray to YOLO, splits, leakage rule, label check | `pidray/` | seconds; first build 44 s (Windows), 3 s (Linux) | `REBUILD` |
+| 03 | `03_synthesis_protocol` | bag region, size distribution, geometry, pairing file, item calibration | `pidray/`, notebook 02 | about 10 s (5.5 min with both flags) | `MAKE_PAIRINGS`, `FIT_CALIBRATION` |
 | 04 | `04_rwsc_fusion` | network, losses, CPU loss checks, training loop, generator checks, colour check, loss-test table | Drive bundle, notebook 02 | about 20 s | `RUN_TRAINING` |
 | 05 | `05_render_synthetic_sets` | rendering from the pairing file, contact sheets, render checks | Drive bundle, notebook 02 | about 15 s (20-image render) | `RENDER_FULL_SET`, `CHECK_FULL_SETS` |
 | 06 | `06_synthesis_quality` | style, FID/KID, background preservation, gates G1-G5, Q^AB/F, analysis by class / overlap / scale / location | Drive bundle; recomputing needs full sets | about 10 s (saved results) | `RECOMPUTE_*` |
@@ -202,7 +209,7 @@ uv run jupyter nbconvert --to notebook --execute --inplace notebooks/02_pidray_d
 1. Notebook 02: build `data/pidray_yolo/`.
 2. Notebook 03: the pairing file `data/synth/pairings.csv` is in git and is used as it is; `FIT_CALIBRATION` re-fits `configs/calibration.yaml` (it reproduces the tracked file).
 3. Notebook 04: train the generators (`RUN_TRAINING`): `rwsc_v3` took 49.6 min, `concat_v3` 39.6 min (`rwsc_v3_g1` and `rwsc_v3_noea` 49.4 and 44.2 min). The trained weights are in the Drive bundle, so this step is optional.
-4. Notebook 05: render the sets (`RENDER_FULL_SET`): `multiplicative`, `multiplicative_cal`, `rwsc_v3`, `concat_v3` (plus `rwsc`, `concat`, `rwsc_v3_g1`, `rwsc_v3_noea`, `multnoise_cal` for the other conditions). Each takes minutes.
+4. Notebook 05: render the sets (`RENDER_FULL_SET`): `multiplicative`, `multiplicative_cal`, `rwsc_v3`, `concat_v3` (plus `rwsc`, `concat`, `rwsc_v3_g1`, `rwsc_v3_noea`, `multnoise_cal` for the other conditions). The `rwsc_v3` set took 1.9 min; re-rendered, it is byte-identical to the set the detectors were trained on.
 5. Notebook 07: `run_experiment(...)` for each of the 26 runs (the notebook prints the exact call per run). Training and evaluation took 74-102 min per run (median 94 min), **40.2 GPU hours** for all 26.
 6. Notebook 08: the comparison tables (they equal `runs/analysis/seeds_summary.csv` and `seeds_pairs.csv`).
 
@@ -346,7 +353,7 @@ The paper reports a background MAE of 1.94 and a PSNR of 39.1 dB for its model; 
 - **JPEG-only lab scans:** the lab scanner exports only JPEG; masks are feathered and every training image gets JPEG-compression augmentation so the detector cannot use compression as a cue.
 - **Scanner style gap:** our scanner renders items differently from PIDray's scanners; the per-class calibration narrows the gap for knives and wrenches but cannot match scissors or wrench saturation.
 - **Reimplementation:** RWSC-Fusion is implemented from the paper without official code; our losses deviate from the paper (see Methods).
-- **One GPU, one machine:** all runs used one RTX 5070 on Windows 11; Linux and macOS were not tested.
+- **One GPU, one machine:** all training runs used one RTX 5070 on Windows 11. The setup, the demo and the data notebooks were also run under Linux (WSL2) on the same machine; macOS was not tested.
 - **Three seeds and generator-to-generator variation:** the reading rule is coarse, and two instances of the same generator differ by about as much as the conditions do.
 - **Validation is random by image** and therefore optimistic; it was used only to choose each run's best epoch.
 
