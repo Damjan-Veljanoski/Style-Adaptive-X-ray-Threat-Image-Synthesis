@@ -43,6 +43,8 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
+from xray_tip.paths import pick_device
+
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -379,7 +381,7 @@ class Fuser:
     back; pixels more than a few px outside the item keep the original bag values."""
 
     def __init__(self, weights: str | Path, device: str | None = None):
-        device = device or ("cuda" if torch.cuda.is_available() else "cpu")
+        device = pick_device(device)  # cuda, else mps (Apple Silicon), else cpu
         ck = torch.load(weights, map_location=device, weights_only=False)
         self.net = FusionNet(**ck["model_args"]).to(device).eval()
         self.net.load_state_dict(ck["state_dict"])

@@ -23,6 +23,8 @@ import cv2
 import numpy as np
 import pandas as pd
 
+from xray_tip.paths import from_repo_path, to_repo_path
+
 ROOT = Path(__file__).resolve().parents[2]
 CLASSES = ["knife", "wrench", "scissors"]
 
@@ -45,6 +47,14 @@ def load_items(lab_dir: Path = ROOT / "data" / "lab") -> list[Item]:
         m = (cv2.imread(str(lab_dir / r.cutout_mask), 0) > 0).astype(np.uint8)
         items.append(Item(r.instance_id, r["class"], img, m))
     return items
+
+
+def background_pool(real_dir: Path) -> list[str]:
+    """Absolute paths of the synthesis backgrounds: PIDray train-split images with none of our classes
+    (splits/backgrounds_train.txt), minus the negatives already used as real training images (D-005)."""
+    pool = [l for l in (real_dir / "splits" / "backgrounds_train.txt").read_text().splitlines() if l.strip()]
+    used = set((real_dir / "splits" / "train.txt").read_text().split())
+    return [from_repo_path(p) for p in pool if Path(p).name not in used]
 
 
 def bag_mask(bag: np.ndarray) -> np.ndarray:
@@ -167,17 +177,20 @@ def make_pairings(items: list[Item], backgrounds: list[str], n_per_class: int, s
 
 
 def save_pairings(rows: list[dict], path: Path) -> None:
+    """Backgrounds are written relative to the repository root, so the file works on any machine (L-023)."""
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=PAIR_FIELDS)
         w.writeheader()
-        w.writerows(rows)
+        w.writerows({**r, "background": to_repo_path(r["background"])} for r in rows)
 
 
 def load_pairings(path: Path) -> list[dict]:
+    """Rows of a pairing file; `background` is returned as an absolute path on this machine (L-023)."""
     with open(path, newline="", encoding="utf-8") as fh:
         rows = list(csv.DictReader(fh))
     for r in rows:
+        r["background"] = from_repo_path(r["background"])
         r["angle"], r["scale"] = float(r["angle"]), float(r["scale"])
         r["flip"], r["x0"], r["y0"] = int(r["flip"]), int(r["x0"]), int(r["y0"])
     return rows

@@ -27,7 +27,7 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts"))
 from xray_tip.rwsc import TripletDataset, _cc, _saturation, losses  # noqa: E402
 from xray_tip.synthesis import load_calibration  # noqa: E402
-from make_synthetic import background_pool  # noqa: E402
+from xray_tip.synthesis import background_pool  # noqa: E402
 
 
 def losses_v2(i_f, i_b, fused, rec_f, rec_b, w1=1.0, w2=1.0, m=None, lam_ll=1.0, lam_bg=0.0) -> dict:

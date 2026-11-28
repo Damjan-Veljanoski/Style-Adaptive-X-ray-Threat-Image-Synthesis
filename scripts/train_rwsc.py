@@ -31,11 +31,10 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-sys.path.insert(0, str(ROOT / "scripts"))
+from xray_tip.paths import pick_device  # noqa: E402
 from xray_tip.rwsc import (FusionNet, PatchDiscriminator, RealItemDataset, TripletDataset,  # noqa: E402
                            adversarial_losses, loss_options, losses, save_checkpoint, to_bgr)
-from xray_tip.synthesis import load_calibration  # noqa: E402
-from make_synthetic import background_pool  # noqa: E402
+from xray_tip.synthesis import background_pool, load_calibration  # noqa: E402
 
 
 def sample_grid(i_f, i_b, m, fused, n: int = 6) -> np.ndarray:
@@ -90,7 +89,8 @@ def main() -> None:
     (run / "status.txt").write_text("training\n")
 
     torch.manual_seed(cfg["seed"])
-    dev = "cuda"
+    dev = pick_device()  # cuda, else mps, else cpu
+    amp = bool(cfg.get("amp", False)) and dev == "cuda"  # bf16 autocast is used on NVIDIA GPUs only
     model_args = {"fusion": cfg["fusion"], "c": cfg["channels"], "cmid": cfg["mid_channels"]}
     if not cfg.get("edge_attention", True):
         model_args["ea"] = False  # ablation: EA module replaced by identity
@@ -104,10 +104,10 @@ def main() -> None:
         shutil.copy2(ROOT / cfg["calibration"], run / "calibration.yaml")
     ds = TripletDataset(background_pool(real), cfg["crop"], cfg["iterations"] * cfg["batch"], cfg["seed"], calib)
     dl = torch.utils.data.DataLoader(ds, batch_size=cfg["batch"], shuffle=False, num_workers=cfg["workers"],
-                                     persistent_workers=cfg["workers"] > 0, pin_memory=True, drop_last=True)
+                                     persistent_workers=cfg["workers"] > 0, pin_memory=dev == "cuda", drop_last=True)
     opts = loss_options(cfg)
     print(f"{cfg['fusion']}: {n_params / 1e6:.2f}M parameters, {len(dl)} iterations, loss options {opts}, "
-          f"calibration {cfg.get('calibration')}, amp {cfg.get('amp', False)}", flush=True)
+          f"calibration {cfg.get('calibration')}, amp {amp}, device {dev}", flush=True)
 
     # Optional adversarial style term (brief Phase 7; lambda_adv = 0 in the v3 settings, so nothing here runs).
     lam_adv, adv_start = float(cfg.get("lambda_adv", 0.0)), int(cfg.get("adv_start", 2000))
@@ -117,7 +117,8 @@ def main() -> None:
         opt_d = torch.optim.Adam(disc.parameters(), lr=cfg["lr"], betas=(0.5, 0.999))
         real_ds = RealItemDataset(cfg["crop"], cfg["iterations"] * cfg["batch"], cfg["seed"])
         real_iter = iter(torch.utils.data.DataLoader(real_ds, batch_size=cfg["batch"], shuffle=False, num_workers=2,
-                                                     persistent_workers=True, pin_memory=True, drop_last=True))
+                                                     persistent_workers=True, pin_memory=dev == "cuda",
+                                                     drop_last=True))
         print(f"adversarial term: lambda_adv {lam_adv} from iteration {adv_start}, {len(real_ds.files)} real images", flush=True)
 
     log = open(run / "losses.csv", "w", newline="")
@@ -127,7 +128,7 @@ def main() -> None:
     try:
         for it, (i_f, i_b, m) in enumerate(dl, start=1):
             i_f, i_b, m = i_f.to(dev, non_blocking=True), i_b.to(dev, non_blocking=True), m.to(dev, non_blocking=True)
-            with torch.autocast("cuda", dtype=torch.bfloat16, enabled=cfg.get("amp", False)):
+            with torch.autocast("cuda" if dev == "cuda" else "cpu", dtype=torch.bfloat16, enabled=amp):
                 fused, rec_f, rec_b = net(i_f, i_b, m)
             fused, rec_f, rec_b = fused.float(), rec_f.float(), rec_b.float()  # losses in fp32
             L = losses(i_f, i_b, fused, rec_f, rec_b, m=m, **opts)

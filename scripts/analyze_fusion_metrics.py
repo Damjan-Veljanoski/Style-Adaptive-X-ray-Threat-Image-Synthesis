@@ -37,7 +37,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts"))
 from xray_tip import synthesis as S  # noqa: E402
-from check_synth_quality import hf_energy  # noqa: E402
+from xray_tip.quality import hf_energy  # noqa: E402
 
 OUT = ROOT / "runs" / "analysis"
 CLASSES = S.CLASSES

@@ -222,3 +222,18 @@ Entry format:
 - **Impact:** The only option in the plan that could have taken the learned fusion beyond the calibrated composite did not qualify for a detector run, so whether a style discriminator helps detection is untested. The FID gains are small beside the 9-point gap between every synthetic set and the real-vs-real value (13.93), most of which comes from the items being other objects than PIDray's, not from their rendering.
 - **Mitigation:** Dropped after two attempts, as the plan prescribes; gates not relaxed. The code is kept, off by default (`--lambda-adv`).
 - **Status:** accepted
+## L-023: The pairing files stored absolute paths of one machine
+- **Date found:** 2026-11-28
+- **Area:** process
+- **Description:** `data/synth/pairings.csv` and `pairings_v1_flipbug.csv` (both in git) stored the background of every row as an absolute Windows path of the machine they were made on. So did the generated `data/pidray_yolo/splits/backgrounds_train.txt` and the `meta.csv` of every rendered set. On any other computer, rendering a set, training a generator or running a notebook failed at the first background image. Found while preparing the code release (`docs/repo_cleanup_agent_prompt.md`).
+- **Impact:** The pipeline could not be reproduced outside the original machine, which the course brief grades. No result is affected: the paths pointed to the right files where the experiments ran.
+- **Mitigation:** Fixed 2026-11-28. Stored paths are now relative to the repository root with forward slashes (`pidray/train/xray_20928.png`) and are made absolute when read (`src/xray_tip/paths.py`: `to_repo_path`, `from_repo_path`; used by `synthesis.load_pairings`, `save_pairings`, `background_pool`, `pidray.build_yolo_dataset` and `make_synthetic.py render`). Only the background column of the two pairing files changed (3,000 rows each). Absolute paths in files written earlier are still read. Checked by re-rendering the first 50 pairings with four methods: byte-identical to the existing sets (`docs/progress.md`, 2026-11-28).
+- **Status:** resolved. Run snapshots under `runs/` and the `data.yaml` files (which Ultralytics needs as absolute paths, and which are generated locally) still hold absolute paths.
+
+## L-024: The code has run on one machine only (Windows 11, one RTX 5070)
+- **Date found:** 2026-11-28
+- **Area:** process
+- **Description:** Every training run, render and analysis was done on one Windows 11 computer with an NVIDIA RTX 5070. The detector functions passed `device=0`, generator training set `"cuda"`, and the FID feature extractor moved tensors to CUDA, so nothing ran without an NVIDIA GPU. `environment.yml` pins the Windows CUDA 12.8 build of PyTorch.
+- **Impact:** A grader on macOS, or on a computer without an NVIDIA GPU, could not run the demo or the analyses. Results on another GPU, driver or operating system can differ slightly from ours.
+- **Mitigation:** 2026-11-28: one device choice for all code (`xray_tip.paths.pick_device`: CUDA, else Apple MPS, else CPU; `yolo_device` for Ultralytics), used by the fusion inference, generator training, the analyses and the detector functions. Mixed-precision (bf16) training is used on CUDA only. The RWSC v3 network was run on the CPU of the same machine: 0.24 s per image, within 1 grey level of the GPU output on 5 samples. Not tested: Apple MPS, Linux, detector training without a GPU. The lock file for three operating systems is part of the cleanup (D-026).
+- **Status:** mitigated (CPU path checked; macOS and Linux not run)

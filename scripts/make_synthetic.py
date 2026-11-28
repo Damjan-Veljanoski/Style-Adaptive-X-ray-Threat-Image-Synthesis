@@ -27,18 +27,13 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from xray_tip import synthesis as S  # noqa: E402
-
-
-def background_pool(real_dir: Path) -> list[str]:
-    pool = [l for l in (real_dir / "splits" / "backgrounds_train.txt").read_text().splitlines() if l.strip()]
-    used = set((real_dir / "splits" / "train.txt").read_text().split())
-    return [p for p in pool if Path(p).name not in used]
+from xray_tip.paths import to_repo_path  # noqa: E402
 
 
 def cmd_pairings(cfg: dict) -> None:
     real = ROOT / cfg["real_yolo_dir"]
     items = S.load_items()
-    pool = background_pool(real)
+    pool = S.background_pool(real)
     sizes = S.real_long_sides(real / "labels" / "train", real / "images" / "train")
     print(f"items { {c: sum(i.cls == c for i in items) for c in S.CLASSES} }, background pool {len(pool)}, "
           f"real box long-side medians { {c: round(float(np.median(v)), 1) for c, v in sizes.items()} }")
@@ -73,7 +68,7 @@ def cmd_render(cfg: dict, method: str, weights: str | None, out_name: str | None
         H, W = bag.shape[:2]
         cv2.imwrite(str(out / "images" / f"{p['sample_id']}.png"), img)
         (out / "labels" / f"{p['sample_id']}.txt").write_text(S.yolo_line(p["cls"], box, W, H))
-        meta.append({**p, "method": method, "box_x0": box[0], "box_y0": box[1], "box_x1": box[2],
+        meta.append({**p, "background": to_repo_path(p["background"]), "method": method, "box_x0": box[0], "box_y0": box[1], "box_x1": box[2],
                      "box_y1": box[3], "img_w": W, "img_h": H,
                      "overlap_density": round(S.overlap_density(bag, alpha), 4)})
         if (k + 1) % 500 == 0:

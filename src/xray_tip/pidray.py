@@ -29,6 +29,8 @@ import shutil
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from xray_tip.paths import to_repo_path
+
 CLASSES = ["knife", "wrench", "scissors"]  # D-002 order = YOLO class ids
 TEST_SETS = {"test_easy": ("xray_test_easy.json", "easy"),
              "test_hard": ("xray_test_hard.json", "hard"),
@@ -121,7 +123,8 @@ def build_yolo_dataset(pidray_root: str | Path, out_dir: str | Path, val_fractio
     for name, ims in [("train", train), ("val", val)]:
         (splits / f"{name}.txt").write_text("\n".join(im["file_name"] for im in ims))
     # All train-split negatives not used for validation: the pool of synthesis backgrounds.
-    (splits / "backgrounds_train.txt").write_text("\n".join(str((root / "train" / im["file_name"]).resolve())
+    # Stored relative to the repository root (L-023); synthesis.background_pool makes them absolute again.
+    (splits / "backgrounds_train.txt").write_text("\n".join(to_repo_path((root / "train" / im["file_name"]).resolve())
                                                             for im in neg))
     info["n_background_pool"] = len(neg)
 

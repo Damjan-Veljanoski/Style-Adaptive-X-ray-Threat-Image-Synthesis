@@ -27,6 +27,7 @@ import pandas as pd  # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from xray_tip import synthesis as S  # noqa: E402
+from xray_tip.paths import from_repo_path  # noqa: E402
 
 OUT = ROOT / "report_assets"
 RUNS = ROOT / "runs" / "detect"
@@ -389,7 +390,7 @@ def sec_data() -> None:
         titles.append(tr)
     photo_grid(rows, o / "pidray_test_examples_gt.jpg", titles=titles, cell=3.4)
     # background pool with placement region
-    pool = (YOLO / "splits" / "backgrounds_train.txt").read_text().split()
+    pool = [from_repo_path(p) for p in (YOLO / "splits" / "backgrounds_train.txt").read_text().split()]
     ims, tt = [], []
     for p in rng.choice(pool, 8, replace=False):
         bag = cv2.imread(p)

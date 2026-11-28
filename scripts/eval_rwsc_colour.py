@@ -32,10 +32,11 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts"))
 from xray_tip.rwsc import FusionNet, TripletDataset, losses, to_bgr  # noqa: E402
-from check_synth_quality import hf_energy  # noqa: E402
-from make_synthetic import background_pool  # noqa: E402
+from xray_tip.paths import pick_device  # noqa: E402
+from xray_tip.quality import hf_energy  # noqa: E402
+from xray_tip.synthesis import background_pool  # noqa: E402
 
-DEV = "cuda" if torch.cuda.is_available() else "cpu"
+DEV = pick_device()
 
 
 def triplets(calibration: dict | None, n: int = 48, seed: int = 999):

@@ -18,6 +18,9 @@ import nbformat as nbf
 ROOT = Path(__file__).resolve().parents[1]
 KERNEL = {"name": "xray-tip", "display_name": "Python (xray-tip)", "language": "python"}
 GENERATORS = {"scripts/nbgen.py", "scripts/make_team_notebooks.py", "scripts/make_demo_notebooks.py"}
+# Generators of the final report and of the final deck's figures (D-025, added 2026-11-28): documents, not
+# pipeline code. They are not walked through in the team notebooks, so the coverage check skips them.
+DOCUMENT_GENERATORS = {"scripts/make_final_report.py", "scripts/make_final_presentation_figures.py"}
 
 # Every notebook starts with this cell: find the repo root from notebooks/<set>/, run from there.
 SETUP = '''\
@@ -151,7 +154,7 @@ def check_coverage() -> list[str]:
     files = sorted(ROOT.glob("src/xray_tip/*.py")) + sorted(ROOT.glob("scripts/*.py"))
     for f in files:
         rel = f.relative_to(ROOT).as_posix()
-        if rel in GENERATORS or f.name == "__init__.py":
+        if rel in GENERATORS or rel in DOCUMENT_GENERATORS or f.name == "__init__.py":
             continue
         _, tree = _module(rel)
         defs = [n.name for n in tree.body if isinstance(n, (ast.FunctionDef, ast.ClassDef))]

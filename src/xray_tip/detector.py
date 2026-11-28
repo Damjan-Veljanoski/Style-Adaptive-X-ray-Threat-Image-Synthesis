@@ -29,6 +29,8 @@ from pathlib import Path
 
 import yaml
 
+from xray_tip.paths import yolo_device
+
 ROOT = Path(__file__).resolve().parents[2]
 TEST_SETS = ["test_easy", "test_hard", "test_hidden"]
 SPLITS = ["val"] + TEST_SETS
@@ -174,13 +176,14 @@ def jpeg_augmentations(cfg: dict) -> list:
 
 def train(cfg: dict, data_yaml: str | Path, run_dir: Path, **overrides) -> Path:
     """Train with the shared settings into `run_dir` (from new_run_dir).
-    `overrides` is only for smoke tests (e.g. epochs=1, fraction=0.05)."""
+    `overrides` is only for smoke tests (e.g. epochs=1, fraction=0.05) and for `device` on a machine
+    without an NVIDIA GPU (default: the first GPU, else "mps", else "cpu")."""
     from ultralytics import YOLO
 
     args = dict(data=str(data_yaml), imgsz=cfg["imgsz"], epochs=cfg["epochs"], batch=cfg["batch"],
                 seed=cfg["seed"], deterministic=cfg["deterministic"], workers=cfg["workers"],
                 patience=cfg["patience"], cache=cfg["cache"], hsv_h=cfg["hsv_h"], hsv_s=cfg["hsv_s"],
-                hsv_v=cfg["hsv_v"], device=0, project=str(run_dir.parent), name=run_dir.name, exist_ok=True,
+                hsv_v=cfg["hsv_v"], device=yolo_device(), project=str(run_dir.parent), name=run_dir.name, exist_ok=True,
                 augmentations=jpeg_augmentations(cfg), plots=True)
     args.update(overrides)
     with recorded(run_dir, "train"):
@@ -191,7 +194,7 @@ def train(cfg: dict, data_yaml: str | Path, run_dir: Path, **overrides) -> Path:
     return Path(model.trainer.save_dir)
 
 
-def evaluate(run_dir: Path, data_dir: str | Path, cfg: dict) -> list[dict]:
+def evaluate(run_dir: Path, data_dir: str | Path, cfg: dict, device: str | int | None = None) -> list[dict]:
     """Evaluate weights/best.pt on val and the three official PIDray test sets.
     Returns one row per (split, class); also saves test_metrics.csv/json and per-split plots."""
     from ultralytics import YOLO
@@ -203,7 +206,8 @@ def evaluate(run_dir: Path, data_dir: str | Path, cfg: dict) -> list[dict]:
         for split in SPLITS:
             yaml_path = data_dir / ("data.yaml" if split == "val" else f"data_{split}.yaml")
             m = model.val(data=str(yaml_path), split="val" if split == "val" else "test", imgsz=cfg["imgsz"],
-                          batch=cfg["batch"], device=0, plots=True, save_json=True, verbose=True,
+                          batch=cfg["batch"], device=yolo_device(device), plots=True, save_json=True,
+                          verbose=True,
                           project=str(run_dir / "eval"), name=split, exist_ok=True)
             box = m.box
             rows.append({"split": split, "class": "all", "mAP50": box.map50, "mAP50-95": box.map,
@@ -297,7 +301,8 @@ def _iou(a, b) -> float:
 
 
 def error_gallery(run_dir: Path, data_dir: str | Path, split: str, cfg: dict, n_sample: int = 300,
-                  n_show: int = 12, conf: float = 0.25, iou_thr: float = 0.5, seed: int = 0) -> Path:
+                  n_show: int = 12, conf: float = 0.25, iou_thr: float = 0.5, seed: int = 0,
+                  device: str | int | None = None) -> Path:
     """Predict on a random sample of a split, count misses (FN) and false alarms (FP) per image at
     `conf`, and save the worst `n_show` images: ground truth green, correct predictions blue,
     false alarms red, misses marked 'MISS'. Also saves the per-image counts as CSV."""
@@ -312,8 +317,8 @@ def error_gallery(run_dir: Path, data_dir: str | Path, split: str, cfg: dict, n_
     imgs = random.Random(seed).sample(imgs, min(n_sample, len(imgs)))
     model = YOLO(str(run_dir / "weights" / "best.pt"))
     records, drawn = [], {}
-    for res in model.predict([str(p) for p in imgs], imgsz=cfg["imgsz"], conf=conf, device=0, stream=True,
-                             verbose=False, batch=cfg["batch"]):
+    for res in model.predict([str(p) for p in imgs], imgsz=cfg["imgsz"], conf=conf, device=yolo_device(device),
+                             stream=True, verbose=False, batch=cfg["batch"]):
         p = Path(res.path)
         h, w = res.orig_shape
         gt = []

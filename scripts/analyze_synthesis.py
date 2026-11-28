@@ -32,6 +32,7 @@ import pandas as pd  # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from xray_tip import synthesis as S  # noqa: E402
+from xray_tip.paths import pick_device  # noqa: E402
 
 OUT = ROOT / "runs" / "analysis"
 CLASSES = S.CLASSES
@@ -118,19 +119,20 @@ def _inception():
     import torchvision
     net = torchvision.models.inception_v3(weights="IMAGENET1K_V1", aux_logits=True)
     net.fc = torch.nn.Identity()
-    return net.eval().cuda()
+    return net.eval().to(pick_device())
 
 
 def _features(net, crops: list[np.ndarray]) -> np.ndarray:
     import torch
-    mean = torch.tensor([0.485, 0.456, 0.406], device="cuda")[:, None, None]
-    std = torch.tensor([0.229, 0.224, 0.225], device="cuda")[:, None, None]
+    dev = pick_device()
+    mean = torch.tensor([0.485, 0.456, 0.406], device=dev)[:, None, None]
+    std = torch.tensor([0.229, 0.224, 0.225], device=dev)[:, None, None]
     feats = []
     with torch.no_grad():
         for k in range(0, len(crops), 64):
             b = np.stack([cv2.resize(cv2.cvtColor(c, cv2.COLOR_BGR2RGB), (299, 299), interpolation=cv2.INTER_AREA)
                           for c in crops[k:k + 64]])
-            x = (torch.from_numpy(b).cuda().permute(0, 3, 1, 2).float() / 255.0 - mean) / std
+            x = (torch.from_numpy(b).to(dev).permute(0, 3, 1, 2).float() / 255.0 - mean) / std
             feats.append(net(x).cpu().numpy())
     return np.concatenate(feats).astype(np.float64)
 

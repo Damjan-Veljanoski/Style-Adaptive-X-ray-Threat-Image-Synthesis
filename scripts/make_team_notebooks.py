@@ -95,6 +95,17 @@ def nb00() -> list:
         print("python", platform.python_version(), "| torch", torch.__version__, "| ultralytics", ultralytics.__version__,
               "| opencv", cv2.__version__)
         check_cuda()'''),
+        md("""
+        ## Portable paths and device selection (`src/xray_tip/paths.py`)
+        Files that are tracked or shared (the pairing files, `backgrounds_train.txt`, the `meta.csv` of a synthetic set) store paths relative to the repository root with forward slashes; the first pairing file stored absolute paths of one machine and could not be used anywhere else (L-023).
+
+        - `to_repo_path` is used when writing such a file, `from_repo_path` when reading it (absolute paths from earlier files are still accepted).
+        - `pick_device` returns `cuda`, `mps` (Apple Silicon) or `cpu`, whichever is available first; `yolo_device` gives the same choice in the form Ultralytics expects (`0` for the first GPU). The fusion network, the analyses and the detector functions use them instead of a fixed GPU. Full detector training still calls `check_cuda` first.
+        """),
+        src_cell("src/xray_tip/paths.py", "to_repo_path", "from_repo_path", "pick_device", "yolo_device"),
+        code('''\
+        print(to_repo_path(ROOT / "pidray/train/xray_00001.png"), "->", from_repo_path("pidray/train/xray_00001.png"))
+        print("device:", pick_device(), "| for Ultralytics:", yolo_device())'''),
         md("## Data and runs present on this machine\nPIDray (`pidray/`), the YOLO dataset, synthetic sets, `runs/` and weights are git-ignored, so a fresh clone has only the lab library and the pairing file. `summaries/11_reproduce.md` lists the commands that recreate the rest."),
         code('''\
         need = {"raw lab scans (read-only)": "Data Aug Project", "hand-drawn labels": "data/lab/manual",
@@ -321,7 +332,7 @@ def nb03() -> list:
         | step | function | rule |
         |---|---|---|
         | items | `load_items` | the 44 hand-labelled lab items, cycled evenly within each class |
-        | bags | `background_pool` (make_synthetic.py) | PIDray train images with none of our classes, minus the negatives already used as real training images: 14,861 bags, each used at most once |
+        | bags | `background_pool` | PIDray train images with none of our classes, minus the negatives already used as real training images: 14,861 bags, each used at most once |
         | where | `bag_mask` | ≥ 90% of the item must lie on the bag/contents region |
         | how big | `real_long_sides` + `rotated_long_side` | item long side drawn from real PIDray boxes of the same class, zoom limited to 0.4–1.5× |
         | geometry | `transform_item` | random rotation 0–360°, horizontal flip, ~1 px feathered edge |
@@ -388,23 +399,25 @@ def nb03() -> list:
         `save_pairings` / `load_pairings` write and read the CSV (numbers parsed back to int/float).
         """),
         src_cell(P, "PAIR_FIELDS", "make_pairings", "save_pairings", "load_pairings"),
+        md("""
+        `background_pool` lists the bags that may be used: `backgrounds_train.txt` minus the images already in the real training split (D-005: no image appears as both a real negative and a synthetic background). The pairing file and `backgrounds_train.txt` store paths relative to the repository root; `load_pairings` and `background_pool` return absolute paths for this machine (L-023, notebook 00).
+        """),
+        src_cell(P, "background_pool"),
         md("### Try it: a mini pairing file (2 per class on 30 bags; not saved)"),
         code('''\
         import pandas as pd
-        from make_synthetic import background_pool
 
         pool = background_pool(real)
         print("background pool:", len(pool))
         pd.DataFrame(make_pairings(items, pool[:30], 2, sizes, seed=1))'''),
         md("""
         ## Script: `scripts/make_synthetic.py pairings`
-        - `background_pool` = `backgrounds_train.txt` minus images already in the real training split (D-005: no image appears as both a real negative and a synthetic background).
         - `cmd_pairings` loads items, pool and real sizes, calls `make_pairings` with `configs/synthesis.yaml`, and writes `data/synth/pairings.csv`.
 
         Command line: `python scripts/make_synthetic.py pairings`. The rendering half of the script is in notebook 06.
         """),
         header_cell(M),
-        src_cell(M, "background_pool", "cmd_pairings"),
+        src_cell(M, "cmd_pairings"),
         code('''\
         cfg = yaml.safe_load((ROOT / "configs/synthesis.yaml").read_text())
         if REGENERATE_PAIRINGS:
@@ -550,7 +563,7 @@ def nb04() -> list:
         Before training, the losses should prefer a physically plausible composite. Compare three candidate "fused" images: the multiplicative composite `I_f·I_b`, an alpha paste, and the plain bag (reconstructions set to the inputs, so `L_recon = 0`). D-018 recorded this check on its own batch (L_LL 0.960 vs 0.971 / 0.964; L_CSD 0.315 vs 0.548 / 0.553); the numbers below are for this batch.
         """),
         code('''\
-        from make_synthetic import background_pool
+        from xray_tip.synthesis import background_pool
 
         ds = TripletDataset(background_pool(ROOT / "data/pidray_yolo"), 256, 10**6, seed=123)
         i_f, i_b, m = (torch.stack(t) for t in zip(*[ds[k] for k in range(16)]))
@@ -1327,8 +1340,10 @@ def nb14() -> list:
         - `save_panels`: one image per class with the bag, every set and real examples (gate G6 is this visual check).
         - `gates`: G1 high-frequency energy ≤ 1.3 × real; G2 bright share ≤ calibrated composite + 0.05; G3 saturation and value within 15 grey levels of the calibrated composite and no further from real than set B. Thresholds were fixed before any new detector result (`docs/final_push_agent_brief.md`, section 5).
         """),
+        src_cell("src/xray_tip/quality.py", "hsv_stats", "hf_energy",
+                 note="shared with analyze_fusion_metrics.py, analyze_item_stats_by_split.py and eval_rwsc_colour.py"),
         header_cell(Q, extra=redirect),
-        src_cell(Q, "hsv_stats", "hf_energy", "real_reference", "parse_sets", "set_statistics", "_fit", "save_panels",
+        src_cell(Q, "real_reference", "parse_sets", "set_statistics", "_fit", "save_panels",
                  "gates", "main"),
         code('''\
         g = np.full((64, 64, 3), 120, np.uint8)
