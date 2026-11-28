@@ -228,3 +228,7 @@ data/synth/*/
 
 # Explainer videos (local only)
 video/
+
+# Node packages for scripts/make_final_presentation.js (npm install pptxgenjs)
+node_modules/
+package-lock.json

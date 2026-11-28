@@ -163,7 +163,7 @@ Not part of the main comparison. All use the calibrated items, the same pairings
 | condition | what differs | test_easy | test_hard | test_hidden | test_easy knife |
 |---|---|---|---|---|---|
 | C3-g1 | RWSC v3 generator trained again with generator seed 1 (`runs/rwsc/rwsc_v3_g1`) | 0.757 ± 0.004 | 0.774 ± 0.005 | 0.616 ± 0.006 | 0.468 ± 0.027 |
-| E | RWSC v3 without the edge-attention module (`rwsc_v3_noea`) | 0.756 ± 0.004 | 0.771 ± 0.003 | 0.611 ± 0.012 | 0.463 ± 0.014 |
+| E | RWSC v3 without the edge-attention module (`rwsc_v3_noea`) | 0.756 ± 0.003 | 0.771 ± 0.003 | 0.611 ± 0.012 | 0.462 ± 0.014 |
 | F | B+ plus the bag's fine-scale layer under the item (`multnoise_cal`) | 0.763 ± 0.019 | 0.774 ± 0.004 | 0.614 ± 0.023 | 0.479 ± 0.055 |
 | for comparison: C3 | first generator instance | 0.769 ± 0.009 | 0.777 ± 0.006 | 0.618 ± 0.007 | 0.489 ± 0.021 |
 | B+ | calibrated composite | 0.752 ± 0.005 | 0.770 ± 0.004 | 0.612 ± 0.011 | 0.443 ± 0.026 |
