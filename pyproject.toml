@@ -3,6 +3,8 @@ name = "xray-tip"
 version = "1.0.0"
 description = "Style-adaptive X-ray threat image synthesis: lab-scanned threat items inserted into PIDray bags with RWSC-Fusion, and a detector trained on the result (COSC 635, Fall 2026, Project 3)."
 readme = "README.md"
+license = "AGPL-3.0-only"
+license-files = ["LICENSE"]
 requires-python = ">=3.11,<3.12"
 # Direct dependencies, pinned to the versions the results were produced with (Windows 11, RTX 5070).
 dependencies = [

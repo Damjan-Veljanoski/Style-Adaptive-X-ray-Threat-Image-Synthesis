@@ -402,4 +402,10 @@ The branch **`team-docs`** of this repository keeps the full working history: th
 
 Mohammad Mohammad, Osama Hussein, Damjan Veljanoski. COSC 635 (Deep Learning System Design), Fall 2026, Project 3.
 
-License: to be decided by the team.
+### License
+
+Copyright (C) 2026 Mohammad Mohammad, Osama Hussein, Damjan Veljanoski.
+
+The code in this repository is licensed under the **GNU Affero General Public License v3.0** ([`LICENSE`](LICENSE)). The detector is built on Ultralytics YOLO, which is itself AGPL-3.0.
+
+Files derived from PIDray are not covered by that licence and stay under the PIDray authors' terms (academic, non-commercial use). These are the trained fusion networks and detectors, the synthetic images (`data/synth_samples/`), and every figure that shows a PIDray bag, including `assets/readme/method_comparison.jpg` and `assets/readme/demo_techniques.jpg`. The PIDray dataset itself belongs to its authors (see [Download the data and trained models](#download-the-data-and-trained-models)).
