@@ -54,7 +54,7 @@ The plan: add a calibrated simple baseline (B+), fix the fusion losses, give the
 
 **Never destroy existing work.**
 
-- `Data Aug Project/`, `pidray/` and `data/lab/manual/` are read-only. Do not draw, edit or add item masks: labels are hand-drawn by the team (D-012, D-016).
+- `data/lab/raw/`, `pidray/` and `data/lab/manual/` are read-only. Do not draw, edit or add item masks: labels are hand-drawn by the team (D-012, D-016).
 - `scripts/train_rwsc.py --name X` **deletes `runs/rwsc/X` if it exists**, and `make_synthetic.py render` writes into `data/synth/<method>` unless `--out` is given. Always use new names (`rwsc_v3`, `--out rwsc_v3`, …). Never reuse `rwsc`, `concat`, `multiplicative` or any existing run name.
 - `new_run_dir` silently appends `2`, `3`, … if a detector run name exists. After starting a run, check that the directory has the name you intended.
 - Do not delete or overwrite anything in `runs/` or `data/synth/` from before 2026-11-21.
@@ -152,11 +152,11 @@ All on existing or new synthetic sets; CPU or short GPU jobs.
 
 ### Phase 6: documentation and assets
 
-- [x] `docs/progress.md` milestone table for the final; `docs/project_overview.md` results table (mean ± std over seeds); `summaries/07_results.md`, `08_interpretation.md`, `11_reproduce.md`, `12_open_items.md`.
-- [x] `report_assets/` regenerated with `scripts/make_report_assets.py` after adding the new runs and figures; captions in `report_assets/README.md`.
+- [x] `docs/progress.md` milestone table for the final; `docs/project_overview.md` results table (mean ± std over seeds); `docs/summaries/07_results.md`, `08_interpretation.md`, `11_reproduce.md`, `12_open_items.md`.
+- [x] `docs/figures/` regenerated with `scripts/make_report_assets.py` after adding the new runs and figures; captions in `docs/figures/README.md`.
 - [x] `notebooks/team/` regenerated and `--check` passes.
 - [x] `AGENTS.md` "Where things are" table lists the new scripts and configs.
-- [x] A clean reproduction list: every command from calibration fit to the final comparison table, in order, in `summaries/11_reproduce.md`.
+- [x] A clean reproduction list: every command from calibration fit to the final comparison table, in order, in `docs/summaries/11_reproduce.md`.
 
 ### Phase 7: optional, only if every phase above is finished and time remains
 
@@ -272,5 +272,5 @@ Append one line per job: date and time started, name, command, duration, status,
 | 2026-11-22 22:04 | Adversarial style term, attempt 2 (last): `train_rwsc.py --name rwsc_v3_adv2 --lambda-adv 0.2 --adv-start 2000`, then the same checks | done 22:59 (all steps exit 0) | generator and render checks pass; G5 fails by 0.005 (green ratio 1.075), other gates pass; FID 22.88 (v3 22.97) | **term dropped after two attempts** (L-022); no detector run |
 | 2026-11-22 23:00 | Follow-up queue (beyond the brief's list): `train_rwsc.py --name rwsc_v3_g1 --seed 1` (second generator instance), check, render, gates, FID; `expC_rwsc_v3_g1` with detector seeds 0, 1, 2; seeds 1 and 2 for `expE_rwsc_v3_noea` and `expF_multnoise_cal` | done 2026-11-23 11:10 (generator 49.4 min; 7 detector runs 96–97 min each) | all checks pass except one canary: `expF_multnoise_cal_s2` on test_hidden is 0.044 from seed 0 (limit 0.04); investigated, re-evaluation reproduces both numbers, cause is seed variation on test_hidden, no defect (progress log) | second instance 0.757 ± 0.004 on test_easy against 0.769 ± 0.009 for the first: C3's lead over B+ and D3 is within generator variation; E and F inconclusive against C3-g1 and B+ |
 | 2026-11-23 11:20 | `python scripts/make_team_notebooks.py --check` (all 15 notebooks executed) | done 11:30 (exit 0); repeated after the rounding fix, done 11:39 (exit 0) | 15 of 15 "ran ok" both times | logs `runs/joblogs/team_notebooks_check.log`, `team_notebooks_check_2.log` |
-| 2026-11-23 11:32 | `python scripts/compare_seeds.py`; `python scripts/make_report_assets.py` (CPU) | done (exit 0; 71 s); rerun after the rounding fix (exit 0) | tables and charts disagreed by 0.001 in four cells (double rounding): fixed in `compare_seeds.py` and the chart labels; no verdict changed | `runs/joblogs/report_assets_final.log`; progress entry of 2026-11-23 |
+| 2026-11-23 11:32 | `python scripts/compare_seeds.py`; `python scripts/make_report_assets.py` (CPU) | done (exit 0; 71 s); rerun after the rounding fix (exit 0) | tables and charts disagreed by 0.001 in four cells (double rounding): fixed in `compare_seeds.py` and the chart labels; no verdict changed | `runs/joblogs/docs/figures_final.log`; progress entry of 2026-11-23 |
 | 2026-11-21 22:08 | Phase 5 on the CPU: `analyze_synthesis.py background` (4 generators), `panel`, `style` (`--tag _v3`), `analyze_fusion_metrics.py` on the six sets | done 22:20 (exit 0) | v2 rows reproduce the first-round values; panel and bin examples viewed | `runs/analysis/*_v3.*`, `fusion_metrics_*` |

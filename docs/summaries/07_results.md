@@ -2,7 +2,7 @@
 
 All numbers are measured; nothing is estimated.
 
-- **Final results (2026-11-22): section 7.0.** Conditions A, B, B+, C3 and D3 with detector seeds 0, 1, 2 (D-023), pairing file v2. Source: `runs/analysis/seeds_comparison.md` (`python scripts/compare_seeds.py`), copied to `report_assets/10_final/` and `report_assets/09_tables/final_*`.
+- **Final results (2026-11-22): section 7.0.** Conditions A, B, B+, C3 and D3 with detector seeds 0, 1, 2 (D-023), pairing file v2. Source: `runs/analysis/seeds_comparison.md` (`python scripts/compare_seeds.py`), copied to `docs/figures/10_final/` and `docs/figures/09_tables/final_*`.
 - **First round (midterm): sections 7.1 to 7.8.** A, B, C v2 and D v2 with seed 0 only. Full tables: `results/comparison_v2.md`. Run summaries: `results/summary_exp*.md`. The first-round C and D used the v2 generators, whose items are dotted and over-saturated (L-017); they are kept as historical results.
 - Pairing-file v1 numbers are in `results/comparison_v1_flipbug.md`.
 
@@ -266,7 +266,7 @@ These counts use a score threshold, so they differ from Experiment A's confusion
 
 - RWSC and concat items are **over-saturated** compared with real items, and all synthetic items are brighter.
 - Multiplicative items are closest to real in value for all three classes and in saturation for wrench and scissors. For knives they undershoot (117 vs 162 real), and concat is closer in saturation (171).
-- Visual comparison: `report_assets/03_synthesis_before_after/before_after_overview_zoom.jpg`. RWSC items look speckled and over-saturated, for example green scissors.
+- Visual comparison: `docs/figures/03_synthesis_before_after/before_after_overview_zoom.jpg`. RWSC items look speckled and over-saturated, for example green scissors.
 
 ## 7.6 RWSC-Fusion training and loss variants (`scripts/eval_rwsc_colour.py`, 48 random triplets)
 
@@ -290,7 +290,7 @@ These counts use a score threshold, so they differ from Experiment A's confusion
 | **`rwsc`** (C) | λ_LL 30, 12,000 iterations | **6.2** | 31.2 | 0.97 / 1.05 / 0.96 |
 | `concat` (D) | λ_LL 30, 12,000 iterations | 12.2 | 23.9 | 0.97 / 1.05 / 0.98 |
 
-**Background preservation of the paper-loss model:** v1 had MAE 17.98 and PSNR 17.6 dB, against 6.11 and 28.5 dB for the λ_LL 30 model. Samples: `report_assets/05_rwsc_training/samples/rwsc_v1_paper_weights_iter012000.jpg` vs `C_rwsc_lambda30_iter012000.jpg`.
+**Background preservation of the paper-loss model:** v1 had MAE 17.98 and PSNR 17.6 dB, against 6.11 and 28.5 dB for the λ_LL 30 model. Samples: `docs/figures/05_rwsc_training/samples/rwsc_v1_paper_weights_iter012000.jpg` vs `C_rwsc_lambda30_iter012000.jpg`.
 
 ## 7.7 First round (v1 pairing file with the item-size bug) vs v2
 

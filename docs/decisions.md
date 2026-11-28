@@ -188,7 +188,7 @@ Entry format:
 - **Decision:** Decided by the user. `Data Aug Project/` is renamed to `data/lab/raw/` with `git mv` during the cleanup. File contents are not touched.
 - **Why:** A folder name with spaces at the repository root, apart from the rest of the lab data, is awkward in a release.
 - **Alternatives considered:** leaving the folder where it is and describing it in the README.
-- **Consequences:** Lifts the "never rename" rule of `AGENTS.md` for this one move. References in `scripts/make_report_assets.py`, `scripts/make_team_notebooks.py`, `AGENTS.md` and the documents are updated with the move. Not done yet on 2026-11-28: it is the first step of the cleanup.
+- **Consequences:** Lifts the "never rename" rule of `AGENTS.md` for this one move. References in `scripts/make_report_assets.py`, `scripts/make_team_notebooks.py`, `AGENTS.md` and the documents are updated with the move. Done on 2026-11-28 on branch `team-docs` (first step of the cleanup; `docs/progress.md`, 2026-11-28, "Repository organized on branch `team-docs`").
 
 ---
 

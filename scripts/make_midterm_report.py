@@ -3,7 +3,7 @@
     python scripts/make_midterm_report.py            # -> docs/report/midterm_report.docx
 
 Text is written here; every number comes from the measured runs as logged in docs/progress.md and
-report_assets/09_tables/ (pairing file v2, seed 0). Figures are read from report_assets/ (regenerate
+docs/figures/09_tables/ (pairing file v2, seed 0). Figures are read from docs/figures/ (regenerate
 with scripts/make_report_assets.py). Layout follows the IEEE conference template: US Letter, Times
 New Roman 10 pt, two columns of 3.5 in. Authors and affiliation are set in AUTHORS / AFFILIATION.
 To export a PDF, use the --pdf option (Microsoft Word on Windows or macOS), or open the .docx in Word
@@ -28,7 +28,7 @@ from docx.oxml.ns import qn
 from docx.shared import Inches, Pt, RGBColor
 
 ROOT = Path(__file__).resolve().parents[1]
-ASSETS = ROOT / "report_assets"
+ASSETS = ROOT / "docs/figures"
 OUT = ROOT / "docs" / "report" / "midterm_report.docx"
 
 FONT = "Times New Roman"
@@ -257,7 +257,7 @@ class Report:
 def rwsc_samples_figure() -> io.BytesIO:
     """Rows: bag, multiplicative TIP, RWSC output with the paper's loss weights, output with lambda_LL = 30.
 
-    The two training-sample grids (report_assets/05_rwsc_training/samples/) show six triplets of the last
+    The two training-sample grids (docs/figures/05_rwsc_training/samples/) show six triplets of the last
     training batch in rows item / bag / multiplicative / network output, 256 px per row. Both runs use the
     same dataset seed, so the triplets are the same in both.
     """
@@ -281,7 +281,7 @@ def loss_curves_figure() -> io.BytesIO:
 def qualitative_figure() -> io.BytesIO:
     """Column header, two knives fixed by B, one knife missed by all four detectors (A-D side by side).
 
-    The source panels (report_assets/08_qualitative_detections/) have a header strip and four image rows."""
+    The source panels (docs/figures/08_qualitative_detections/) have a header strip and four image rows."""
     header_h = 44
     fixed = cv2.imread(str(ASSETS / "08_qualitative_detections/knife_fixed_by_B_1.jpg"))
     missed = cv2.imread(str(ASSETS / "08_qualitative_detections/knife_missed_by_all_A-D_1.jpg"))

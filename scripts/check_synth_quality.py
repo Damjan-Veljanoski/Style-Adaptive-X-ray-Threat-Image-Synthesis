@@ -13,7 +13,7 @@ the table of the 2026-11-21 review (runs/analysis/review_2026-11-21/diag.py). Th
 in both modes.
 
 With --reference (the calibrated composite) and --baseline (set B) the gates G1-G3 of
-docs/final_push_agent_brief.md section 5 are evaluated for every set:
+docs/plans/final_push_agent_brief.md section 5 are evaluated for every set:
     G1  HF <= 1.3 x real
     G2  bright <= reference + 0.05
     G3  S and V within 15 grey levels of the reference, and no further from real than the baseline is

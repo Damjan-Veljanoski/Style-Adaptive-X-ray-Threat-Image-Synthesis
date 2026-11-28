@@ -7,9 +7,9 @@
 | # | Deliverable | Owner | Done when | Status |
 |---|---|---|---|---|
 | 1 | All running work finished | Member 3 | Experiment C finished and evaluated if it was started; otherwise its status (RWSC training progress, sample images) is documented. No new experiments after this. | done: A–D finished on pairing file v2 (2026-10-25) |
-| 2 | Results tables final | Member 3 | One table comparing A vs B (vs C) per class and per test set (mAP50-95, mAP50, precision, recall), taken from the runs' `summary.md`. | done: `report_assets/09_tables/` (md/csv/png), `runs/analysis/comparison.md` |
-| 3 | Figures final | Member 1 | In one folder for the report: pipeline diagram, lab items and masks, scanner-style comparison, synthesis side-by-side (alpha / multiplicative / RWSC), training curves, per-class results, failure cases (error galleries, knife examples from L-012). | done: `report_assets/` (2026-10-28) |
-| 4 | Analysis written | All | Bullet-point findings and limitations for the report: what helped, what did not, why (from `progress.md` and `limitations.md`). | done: `summaries/08_interpretation.md`, `09_limitations.md` |
+| 2 | Results tables final | Member 3 | One table comparing A vs B (vs C) per class and per test set (mAP50-95, mAP50, precision, recall), taken from the runs' `summary.md`. | done: `docs/figures/09_tables/` (md/csv/png), `runs/analysis/comparison.md` |
+| 3 | Figures final | Member 1 | In one folder for the report: pipeline diagram, lab items and masks, scanner-style comparison, synthesis side-by-side (alpha / multiplicative / RWSC), training curves, per-class results, failure cases (error galleries, knife examples from L-012). | done: `docs/figures/` (2026-10-28) |
+| 4 | Analysis written | All | Bullet-point findings and limitations for the report: what helped, what did not, why (from `progress.md` and `limitations.md`). | done: `docs/summaries/08_interpretation.md`, `09_limitations.md` |
 | 5 | Report text drafted | All | All sections drafted; only formatting and polish left for Oct 27. | partly: `docs/report/midterm_report_draft.md` has all sections with v2 numbers; the team still has to edit it |
 | 6 | Docs and code committed | anyone | Logs up to date; code, configs and docs committed and pushed. | done: committed and pushed 2026-10-28 |
 

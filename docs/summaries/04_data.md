@@ -1,6 +1,6 @@
 # 4. Data
 
-## 4.1 Lab scans (`Data Aug Project/`, read-only)
+## 4.1 Lab scans (`data/lab/raw/`, read-only)
 
 - **52 scans** of isolated items taken on the lab scanner: 1440×960 JPEG, about quality 75, 4:2:0 chroma subsampling.
 - **The scanner settings cannot be changed**, so there is no lossless or raw export (L-001).
@@ -52,7 +52,7 @@
 | lab items | 77 / 214 | 45 / 224 |
 | real PIDray items | 162 / 118 | 126 / 165 |
 
-Lab items are much brighter and paler than real threats. The figure is `report_assets/04_scanner_style/`.
+Lab items are much brighter and paler than real threats. The figure is `docs/figures/04_scanner_style/`.
 
 ## 4.4 PIDray (`pidray/`, read-only; `data/pidray_yolo/` generated)
 

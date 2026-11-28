@@ -1,10 +1,10 @@
-"""Collect and generate every figure, table and example image for the report and slides into report_assets/.
+"""Collect and generate every figure, table and example image for the report and slides into docs/figures/.
 
 Usage (from the repo root, after experiments A-D, the synthetic sets and runs/analysis exist):
     python scripts/make_report_assets.py            # everything
     python scripts/make_report_assets.py results    # one section (pipeline, data, synthesis, style, rwsc,
                                                     # detector, results, qualitative, tables)
-Only reads runs/, data/ and the raw scans; never modifies them. See report_assets/README.md for captions.
+Only reads runs/, data/ and the raw scans; never modifies them. See docs/figures/README.md for captions.
 """
 from __future__ import annotations
 
@@ -29,12 +29,12 @@ sys.path.insert(0, str(ROOT / "src"))
 from xray_tip import synthesis as S  # noqa: E402
 from xray_tip.paths import from_repo_path  # noqa: E402
 
-OUT = ROOT / "report_assets"
+OUT = ROOT / "docs/figures"
 RUNS = ROOT / "runs" / "detect"
 YOLO = ROOT / "data" / "pidray_yolo"
 SYNTH = ROOT / "data" / "synth"
 LAB = ROOT / "data" / "lab"
-RAW = ROOT / "Data Aug Project"
+RAW = ROOT / "data/lab/raw"
 CLASSES = ["knife", "wrench", "scissors"]
 SPLITS = ["test_easy", "test_hard", "test_hidden"]
 EXPS = {"A": "expA_real_only", "B": "expB_multiplicative", "C": "expC_rwsc", "D": "expD_concat"}

@@ -6,15 +6,15 @@
 //
 // Same format as the midterm decks (16:9, Calibri, navy / orange / blue / green theme, footer and
 // slide number, speaker notes on every slide), without code blocks. Every slide compares the midterm
-// state with the final state. Figures come from report_assets/ (scripts/make_report_assets.py and
+// state with the final state. Figures come from docs/figures/ (scripts/make_report_assets.py and
 // scripts/make_final_presentation_figures.py). Every number is a measured value from
-// report_assets/09_tables/ or docs/progress.md; nothing is computed here.
+// docs/figures/09_tables/ or docs/progress.md; nothing is computed here.
 const fs = require("fs");
 const path = require("path");
 const pptxgen = require("pptxgenjs");
 
 const ROOT = path.resolve(__dirname, "..");
-const A = (rel) => path.join(ROOT, "report_assets", rel);
+const A = (rel) => path.join(ROOT, "docs/figures", rel);
 const OUT = path.join(ROOT, "docs", "presentation", "xray_tip_final_presentation.pptx");
 
 // Theme of the midterm decks.

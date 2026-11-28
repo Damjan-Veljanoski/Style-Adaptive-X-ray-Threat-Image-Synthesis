@@ -65,12 +65,12 @@ Details for each step are in `docs/progress.md`.
 ## 2026-10-28
 
 - **Correction:** the "mAP50" line of the 2026-10-25 progress entry had listed the precision values; it is now fixed.
-- `summaries/` and `report_assets/` were created.
+- `docs/summaries/` and `docs/figures/` were created.
 - The work was committed and pushed.
 
 ## 2026-11-21 and 2026-11-22: final experiments
 
-Worked through `docs/final_push_agent_brief.md` (run ledger in its section 10). Details and every number: `docs/progress.md`.
+Worked through `docs/plans/final_push_agent_brief.md` (run ledger in its section 10). Details and every number: `docs/progress.md`.
 
 - **Review (2026-11-21, before the work started).** C v2 and D v2 helped less than B. The review found over-saturated, dotted items from the RWSC model and coloured outlines from the concat model (L-017), and that lab metal is much paler than PIDray metal (L-003). The final deadline was extended to 2026-12-01 (D-019).
 - **Calibration and B+.** Item exponents per class and channel were fitted on train-split statistics: knife 3.5 / 2.5 / 2.0, wrench 3.25 / 2.5 / 3.0, scissors 1 (L-018). The calibrated multiplicative set B+ was rendered and trained (D-021, D-022).
@@ -86,4 +86,4 @@ Worked through `docs/final_push_agent_brief.md` (run ledger in its section 10). 
 - **One canary flag (2026-11-23).** Seed 2 of F differed from seed 0 by 0.044 on test_hidden (limit 0.04). Re-evaluating both runs reproduced the numbers exactly; it is seed variation on the hardest test set, not a defect.
 - **A rounding inconsistency (2026-11-23).** Tables and chart labels disagreed by 0.001 in four cells because means were rounded twice. One rounding rule is now used everywhere; no verdict changed.
 - All GPU work finished on 2026-11-23 11:10; the team notebooks were regenerated and executed (15 of 15) and the report assets regenerated the same morning.
-- New scripts, configs, a 15th team notebook and `report_assets/10_final/` were added; the reproduction list is `11_reproduce.md`, section 7.
+- New scripts, configs, a 15th team notebook and `docs/figures/10_final/` were added; the reproduction list is `11_reproduce.md`, section 7.

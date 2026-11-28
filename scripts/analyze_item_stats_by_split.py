@@ -4,7 +4,7 @@ fitted on?
 
 REPORTING ONLY (D-005). This script reads test images, so it is run only after the generator design and
 the calibration are frozen, to help explain finished detector results. Nothing may be tuned on its output;
-a change made because of it would be a test-informed change (docs/final_push_agent_brief.md, section 2).
+a change made because of it would be a test-informed change (docs/plans/final_push_agent_brief.md, section 2).
 
 Per class and split, on up to 200 instances (seed 0) with their PIDray instance masks: mean saturation S
 and value V, share of bright (V > 200) and dark (V < 40) pixels, high-frequency energy HF (as in

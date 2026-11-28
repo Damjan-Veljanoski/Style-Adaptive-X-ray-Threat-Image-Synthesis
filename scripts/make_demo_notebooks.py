@@ -449,7 +449,7 @@ def nb06() -> list:
         display(pd.read_csv(ROOT / "runs/analysis/fid_kid.csv"))
         display(pd.read_csv(ROOT / "runs/analysis/background_preservation.csv"))'''),
         md("""
-        ## Takeaways (from `summaries/07_results.md`, `summaries/08_interpretation.md`)
+        ## Takeaways (from `docs/summaries/07_results.md`, `docs/summaries/08_interpretation.md`)
         - All three synthetic sets improve overall mAP50-95 on test_easy and test_hard; almost all of the gain comes from knives.
         - Ranking B > D > C on all three test sets: the simple multiplicative composite (B) helps most.
         - Our RWSC-Fusion (C) preserves the bag better than the concat ablation (D) but over-saturates items, and does not improve detection.

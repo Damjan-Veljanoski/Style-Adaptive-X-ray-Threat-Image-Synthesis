@@ -1,4 +1,4 @@
-"""Checks after every job of the final experiments (docs/final_push_agent_brief.md, section 6).
+"""Checks after every job of the final experiments (docs/plans/final_push_agent_brief.md, section 6).
 
 Exit code 0 = all checks passed, 1 = at least one failed (so a chain of jobs stops there). A failed
 "canary" means a bug until shown otherwise; a merely low test number is a finding, not a failure.

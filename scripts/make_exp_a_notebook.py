@@ -159,7 +159,7 @@ C.append(md("""## Log the result
 
 After the full run, record it in the project docs (Claude Code can do this from `summary.md`):
 - `docs/progress.md`: dated entry with the run directory, best epoch, and the mAP tables from `summary.md`.
-- `docs/week1.md`: mark item 7 (Experiment A) done.
+- `docs/plans/week1.md`: mark item 7 (Experiment A) done.
 - `docs/limitations.md`: anything unexpected, e.g. a GPU bottleneck, curves still rising at epoch 50, or a weak class."""))
 
 nb = nbf.v4.new_notebook()

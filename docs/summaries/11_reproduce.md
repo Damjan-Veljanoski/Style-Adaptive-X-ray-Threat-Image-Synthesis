@@ -91,7 +91,7 @@ The `background` command appends to `runs/analysis/background_preservation.csv`,
 python scripts/make_report_assets.py
 ```
 
-This writes all figures, tables and example images to `report_assets/`. It needs the runs and synthetic sets above.
+This writes all figures, tables and example images to `docs/figures/`. It needs the runs and synthetic sets above.
 
 ## 7. Final experiments (2026-11-21 onward): calibration, B+, v3 generators, seeds
 
@@ -241,7 +241,7 @@ python scripts/check_synth_quality.py multiplicative multiplicative_cal rwsc_v3 
     --reference multiplicative_cal --baseline multiplicative --tag adv
 ```
 
-No detector was trained on these sets. The exact times and results of every optional run are in `docs/progress.md` and the run ledger of `docs/final_push_agent_brief.md`.
+No detector was trained on these sets. The exact times and results of every optional run are in `docs/progress.md` and the run ledger of `docs/plans/final_push_agent_brief.md`.
 
 ## Other reproductions
 

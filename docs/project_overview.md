@@ -27,7 +27,7 @@ So we use a **learned fusion network, RWSC-Fusion** (Duan et al., CVPR 2023; D-0
 
 | Data | Source | Use |
 |---|---|---|
-| **Isolated threat scans** | 52 scans from the lab scanner (`Data Aug Project/`), items inside an empty bag; 37 hand-labelled scans, **44 items: 19 knives, 8 wrenches, 17 scissors** (several physical items per class; D-016) | The items we paste. Each becomes a cutout + mask (`data/lab/`). Masks are hand-drawn polygons (D-012). |
+| **Isolated threat scans** | 52 scans from the lab scanner (`data/lab/raw/`), items inside an empty bag; 37 hand-labelled scans, **44 items: 19 knives, 8 wrenches, 17 scissors** (several physical items per class; D-016) | The items we paste. Each becomes a cutout + mask (`data/lab/`). Masks are hand-drawn polygons (D-012). |
 | **Bags and real detector data** | **PIDray**, original release (`pidray/`, 47,677 images, 12 classes). Converted to our 3 classes in `data/pidray_yolo/` | Backgrounds to paste into (17,191 train images with none of our classes); real training data (11,650 images); validation (2,946); official test sets: easy 9,482, hard 3,733, hidden 5,005 images |
 
 - **Classes (D-002):** `0 knife`, `1 wrench`, `2 scissors`. Other PIDray classes stay in the images as ordinary bag contents (their labels are dropped).
@@ -99,11 +99,11 @@ mAP50-95 on the real test sets, mean ± standard deviation over seeds, all class
 
 | Period | Focus | Plan file |
 |---|---|---|
-| Week 1: Oct 11–17 | Data ready, Experiment A, start the simple compositor | `docs/week1.md` |
-| Week 2: Oct 18–24 | Experiment B, RWSC-Fusion implemented and training, first synthesis figures | `docs/week2.md` |
-| Week 3: Oct 25–27 | Oct 25–26: finish experiments, figures and analysis. Oct 27: report, slides, rehearsal (D-014) | `docs/week3.md` |
+| Week 1: Oct 11–17 | Data ready, Experiment A, start the simple compositor | `docs/plans/week1.md` |
+| Week 2: Oct 18–24 | Experiment B, RWSC-Fusion implemented and training, first synthesis figures | `docs/plans/week2.md` |
+| Week 3: Oct 25–27 | Oct 25–26: finish experiments, figures and analysis. Oct 27: report, slides, rehearsal (D-014) | `docs/plans/week3.md` |
 | Oct 28 | **Midterm report and presentation** | |
-| Oct 29 – Dec 1 | RWSC-Fusion fully trained, Experiments C and D, synthesis metrics, analysis by class/position/scale/overlap, 8-page IEEE report, final presentation, demo video, clean code release | `docs/final_push_agent_brief.md` (experiments and analysis) |
+| Oct 29 – Dec 1 | RWSC-Fusion fully trained, Experiments C and D, synthesis metrics, analysis by class/position/scale/overlap, 8-page IEEE report, final presentation, demo video, clean code release | `docs/plans/final_push_agent_brief.md` (experiments and analysis) |
 
 ## 9. Team roles
 
@@ -116,14 +116,14 @@ mAP50-95 on the real test sets, mean ± standard deviation over seeds, all class
 | What | Where |
 |---|---|
 | Decisions (D-xxx), limitations (L-xxx), progress log | `docs/decisions.md`, `docs/limitations.md`, `docs/progress.md` |
-| Weekly plans | `docs/week1.md`, `docs/week2.md`, `docs/week3.md` |
+| Weekly plans | `docs/plans/week1.md`, `docs/plans/week2.md`, `docs/plans/week3.md` |
 | Detector settings | `configs/detector.yaml` |
 | Generator settings, item calibration, final run lists | `configs/rwsc.yaml` (v3), `configs/rwsc_v2.yaml`, `configs/calibration.yaml`, `configs/final_runs.yaml` |
-| Final results and analyses | `runs/analysis/seeds_comparison.md` (not in git), `report_assets/10_final/`, `summaries/07_results.md` |
-| Task list and run ledger of the final experiments | `docs/final_push_agent_brief.md` |
+| Final results and analyses | `runs/analysis/seeds_comparison.md` (not in git), `docs/figures/10_final/`, `docs/summaries/07_results.md` |
+| Task list and run ledger of the final experiments | `docs/plans/final_push_agent_brief.md` |
 | Code | `src/xray_tip/` (masks, PIDray conversion, synthesis, fusion network, detector), `scripts/` |
 | Experiment A | `notebooks/exp_A_real_only.ipynb`, results in `runs/detect/expA_real_only/summary.md` (not in git) |
 | Environment | `environment.yml` (conda env `xray-tip`, Jupyter kernel "Python (xray-tip)") |
 | Agent instructions | `AGENTS.md`, `CLAUDE.md` |
-| Figures and tables for the report and slides | `report_assets/` (captions in its `README.md`) |
-| Full written summary of the project so far | `summaries/` |
+| Figures and tables for the report and slides | `docs/figures/` (captions in its `README.md`) |
+| Full written summary of the project so far | `docs/summaries/` |

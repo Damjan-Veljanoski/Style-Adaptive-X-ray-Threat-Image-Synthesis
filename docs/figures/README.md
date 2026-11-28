@@ -8,7 +8,7 @@ python scripts/make_report_assets.py results    # one section: pipeline, data, s
 ```
 
 Notes:
-- All numbers come from the measured runs: pairing file v2, one seed per experiment. Details are in `summaries/07_results.md` and `docs/progress.md`.
+- All numbers come from the measured runs: pairing file v2, one seed per experiment. Details are in `docs/summaries/07_results.md` and `docs/progress.md`.
 - **Colour code in all charts:** A real-only is grey, B multiplicative TIP is blue, C RWSC-Fusion is orange, D concat ablation is green.
 - **Boxes drawn on images:** red = knife, blue = wrench, green = scissors. A thick white box is the ground truth.
 - In the "Use" column, **R** = report and **S** = slides.

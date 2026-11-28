@@ -8,7 +8,7 @@
   - Member 1: data.
   - Member 2: synthesis.
   - Member 3: detector, evaluation and reproducibility.
-- **Specification:** the course brief is in `docs/ECCE735_Course_Projects_Fall-2026.docx` (Project 3 section).
+- **Specification:** the course brief is in `docs/references/ECCE735_Course_Projects_Fall-2026.docx` (Project 3 section).
 - **Deadlines:**
   - Midterm report and presentation: **2026-10-28**. The team target was 2026-10-26, with experiments frozen on 2026-10-24 (D-010, D-014).
   - Final deliverables: **2026-12-01** (extended from 2026-11-25). These are an 8-page IEEE report, a presentation, a demo video and a reproducible code release.
@@ -36,7 +36,7 @@ The brief describes scanning packed bags in the lab. We used a route that the pr
 - The **lab scanner** provides only **isolated threat items**.
 - **PIDray** provides all the benign bag backgrounds for synthesis and all the real detector training, validation and test images.
 
-The alternatives were rejected. Scanning everything in the lab would have meant about 270 scans plus manual annotation. Using public data only would have required extracting threats from cluttered scans, as Meta-TIP does. The background analysis is in `docs/Project_3_Discussion_Summary.md`.
+The alternatives were rejected. Scanning everything in the lab would have meant about 270 scans plus manual annotation. Using public data only would have required extracting threats from cluttered scans, as Meta-TIP does. The background analysis is in `docs/plans/Project_3_Discussion_Summary.md`.
 
 ## Classes (D-002)
 

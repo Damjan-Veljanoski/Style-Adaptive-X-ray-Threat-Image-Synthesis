@@ -59,7 +59,7 @@ All results come from one training seed per experiment. The v1→v2 rerun moved 
 
 Almost all of the gain comes from **knives**, the class where the real training data generalises worst:
 
-- **The real-data problem (L-012).** Training knives are mostly cleavers, folding knives and utility knives. The test sets contain many long, thin kitchen blades (`report_assets/08_qualitative_detections/knife_crops_train_vs_test.jpg`). A real-only detector scores 0.88 knife mAP50-95 on validation but only 0.29–0.54 on test, and often calls knives "scissors".
+- **The real-data problem (L-012).** Training knives are mostly cleavers, folding knives and utility knives. The test sets contain many long, thin kitchen blades (`docs/figures/08_qualitative_detections/knife_crops_train_vs_test.jpg`). A real-only detector scores 0.88 knife mAP50-95 on validation but only 0.29–0.54 on test, and often calls knives "scissors".
 - **What our lab knives add.** They include long kitchen blades. With B, correctly detected test_easy knives rise from 440 to 652 of 928, and knives called scissors fall from 112 to 48.
 - **Other classes.** Wrench was already near its ceiling (about 0.94) and barely changes. Scissors gain a little on test_easy and test_hard, and drop slightly on test_hidden for all three methods (see 8.4).
 
@@ -76,7 +76,7 @@ The ranking **B > D > C** holds on all three test sets in v2.
 **Why B wins, most likely:**
 
 1. **Physics.** Multiplying transmissions is how X-ray images of stacked objects form, so the composite's item and overlap regions follow the right rule. Neither fusion network matches it exactly. Both push items to over-saturated colours: knife saturation is 187 for RWSC and 171 for concat, against 162 for real and 117 for multiplicative.
-2. **Texture fidelity.** The networks add speckle and texture inside the item (`report_assets/03_synthesis_before_after/before_after_overview_zoom.jpg`). The detector may learn these as cues that don't exist in real images, or the item's true outline gets blurred.
+2. **Texture fidelity.** The networks add speckle and texture inside the item (`docs/figures/03_synthesis_before_after/before_after_overview_zoom.jpg`). The detector may learn these as cues that don't exist in real images, or the item's true outline gets blurred.
 3. **Less varied training items.** Our reimplementation was trained on 96,000 random triplets for about 50 minutes. That is not fewer samples than the paper's 12,000 groups, but its 44 items are views of few objects in three classes (the paper has 60 items of 15 categories), items and bags come from different scanners, and the paper gives no training length to compare (L-013). It also needed a loss-weight change to stop recolouring (L-016). This is a test of *our reimplementation*, not of the authors' model.
 
 ## 8.3 Does the RWSC module matter? (C vs D: the ablation)

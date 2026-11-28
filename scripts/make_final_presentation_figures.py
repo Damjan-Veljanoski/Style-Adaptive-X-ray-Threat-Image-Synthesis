@@ -3,8 +3,8 @@
     python scripts/make_final_presentation_figures.py                      # run from the repo root
     python scripts/make_final_presentation_figures.py --data-root <path>   # checkout that holds data/synth
 
-Writes report_assets/11_final_presentation/. All numbers are read from the tracked tables in
-report_assets/09_tables/ (written by scripts/make_report_assets.py) or are the midterm values of
+Writes docs/figures/11_final_presentation/. All numbers are read from the tracked tables in
+docs/figures/09_tables/ (written by scripts/make_report_assets.py) or are the midterm values of
 docs/progress.md (2026-10-25, pairing file v2, seed 0); nothing is measured here.
 
 The image figures need the rendered synthetic sets (data/synth/<set>/, git-ignored) and the PIDray
@@ -25,10 +25,10 @@ import numpy as np  # noqa: E402
 from PIL import Image  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-TABLES = ROOT / "report_assets" / "09_tables"
-OUT = ROOT / "report_assets" / "11_final_presentation"
+TABLES = ROOT / "docs/figures" / "09_tables"
+OUT = ROOT / "docs/figures" / "11_final_presentation"
 
-# colour code of the decks and of report_assets/10_final
+# colour code of the decks and of docs/figures/10_final
 INK, MUTED, SURFACE, GRID = "#14213D", "#4A5568", "#FCFCFB", "#E3E6EB"
 COLOR = {"A": "#8A8985", "B": "#2A78D6", "B+": "#6550D6", "C": "#EA6A35", "D": "#1BAF7A"}
 SPLITS = ["test_easy", "test_hard", "test_hidden"]
@@ -168,7 +168,7 @@ def fig_closing_pair(data_root: Path) -> None:
 def fig_recap_images() -> None:
     """Bag, alpha paste and multiplicative composite of one scissors pairing, cut from the tracked
     side-by-side figure (cells of 240 px under a 34 px header)."""
-    sheet = Image.open(ROOT / "report_assets" / "10_final" / "synthesis_side_by_side_all_methods.jpg")
+    sheet = Image.open(ROOT / "docs/figures" / "10_final" / "synthesis_side_by_side_all_methods.jpg")
     top = sheet.height - 240
     for col, tag in enumerate(["bag", "alpha", "mult"]):
         sheet.crop((col * 240, top, (col + 1) * 240, top + 240)).resize((480, 480), Image.LANCZOS).save(
@@ -250,7 +250,7 @@ def fig_then_vs_now_detection(cls: str) -> None:
 def fig_knife_value_by_split() -> None:
     """Mean HSV value of real knives per split against the lab knives before and after calibration.
 
-    Reporting only: read from report_assets/10_final/item_stats_by_split.md, which was computed after all
+    Reporting only: read from docs/figures/10_final/item_stats_by_split.md, which was computed after all
     generator decisions (D-005). Nothing was tuned on these numbers."""
     real = {"train\n(fit target)": 118.5, "test_easy": 181.6, "test_hard": 133.0, "test_hidden": 82.7}
     fig, ax = plt.subplots(figsize=(5.6, 3.3))

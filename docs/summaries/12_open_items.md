@@ -11,14 +11,14 @@ State on 2026-11-23, after the final experiments. Final deliverables are due **2
 | First-version C v2 and D v2 | kept as one-seed historical results |
 | RWSC-Fusion fixed (v3 losses, calibrated items) | done (D-024; gates in `07_results.md` 7.0.6) |
 | Synthesis metrics and analysis by class, overlap, scale and location | done (`07_results.md` 7.0.5) |
-| Figures and tables | done (`report_assets/10_final/`, `09_tables/final_*`) |
+| Figures and tables | done (`docs/figures/10_final/`, `09_tables/final_*`) |
 | Reproduction list | done (`11_reproduce.md`, section 7) |
 | Midterm report and slides | done 2026-10-30 / 2026-11-04 |
 
 ## For the team: the final deliverables
 
 - **Written 2026-11-28, for the team to review (branch `worktree-final-deliverables`):** the final report `docs/report/final_report.docx` / `.pdf` (8 pages) and the final deck `docs/presentation/xray_tip_final_presentation.pptx` (18 slides, midterm against final). Edit the text in `scripts/make_final_report.py` and `scripts/make_final_presentation.js`, then regenerate.
-- **8-page IEEE report.** Source material: `08_interpretation.md` 8.0 (including a one-paragraph summary), `07_results.md` 7.0, `report_assets/10_final/`. State the reading rule and its 10% chance rate wherever conditions are compared (L-021).
+- **8-page IEEE report.** Source material: `08_interpretation.md` 8.0 (including a one-paragraph summary), `07_results.md` 7.0, `docs/figures/10_final/`. State the reading rule and its 10% chance rate wherever conditions are compared (L-021).
 - **Final presentation** and **demo video**.
 - **Clean code release.** Nothing was committed or pushed during the final experiments: the working tree holds all changes for the team to review and commit.
 

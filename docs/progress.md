@@ -695,3 +695,14 @@ All experiments, figures and analysis done by 2026-10-26; 2026-10-27 is for the 
 - **Team notebooks regenerated** (`python scripts/make_team_notebooks.py`): notebook 00 now explains `paths.py`; 03 and 14 show `background_pool`, `hsv_stats` and `hf_energy` from their new modules. The coverage check skips the two document generators added with D-025 (`make_final_report.py`, `make_final_presentation_figures.py`; `DOCUMENT_GENERATORS` in `scripts/nbgen.py`), which it had been failing on since they were added.
 - Not done here: no detector was trained or evaluated; Apple MPS and Linux were not run; nothing was committed.
 - **Team notebooks executed after the changes:** `python scripts/make_team_notebooks.py --check` ran all 15 notebooks (00–14) with their default settings: every notebook reported "ran ok" and the run ended after notebook 14 without an error.
+
+## 2026-11-28: Repository organized on branch `team-docs` (cleanup Phase 1)
+- Cleanup started as specified in `docs/plans/repo_cleanup_agent_prompt.md` (D-026 to D-029). Safety tag `pre-cleanup-2026-11-28` set on `main` at 21001fe before any change; new branch `team-docs` cut from it.
+- Moves, all with `git mv` (file contents unchanged):
+  - `Data Aug Project/` → `data/lab/raw/` (52 scans and one JSON; D-029);
+  - `summaries/` → `docs/summaries/`; `report_assets/` → `docs/figures/`;
+  - `docs/week1.md`, `week2.md`, `week3.md`, `final_push_agent_brief.md`, `Project_3_Discussion_Summary.md`, `repo_cleanup_agent_prompt.md` → `docs/plans/`;
+  - the three paper PDFs and the course brief → `docs/references/`.
+- References to the moved paths updated in 12 scripts (constants `RAW`/`OUT` in `make_report_assets.py`, `ASSETS` in `make_midterm_report.py`, `TABLES`/`OUT` in `make_final_presentation_figures.py`, `A()` in `make_final_presentation.js`, the checks and text of `make_team_notebooks.py`, docstrings), in `AGENTS.md`, `docs/project_overview.md`, `docs/figures/README.md`, `docs/summaries/` (10 files), `docs/plans/final_push_agent_brief.md`, `docs/plans/week3.md` and `notebooks/team/README.md`. The logs (`decisions.md`, `limitations.md`, `progress.md`), the cleanup brief, `docs/report/midterm_report_draft.md` and the saved outputs of `notebooks/demo/` and `notebooks/exp_A_real_only.ipynb` keep the old names: they describe the past.
+- Team notebooks regenerated with `python scripts/make_team_notebooks.py` (15 notebooks, no outputs). New `README.md` on this branch: archive of the full project, release on `main`.
+- Checks: `python -m compileall src scripts` passes; every blob of the tree at `pre-cleanup-2026-11-28` (938 files) is present on `team-docs`, except the 42 files edited above to update references (the 12 scripts, 15 team notebooks, `AGENTS.md`, `docs/decisions.md`, `docs/progress.md`, `docs/project_overview.md`, `docs/figures/README.md`, `final_push_agent_brief.md`, `week3.md` and 10 summary files).

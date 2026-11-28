@@ -70,7 +70,7 @@ def nb00() -> list:
         | 08 | detector + Experiment A | `src/xray_tip/detector.py` (+ the old `exp_A_real_only` notebook) | `runs/detect/expA_real_only/` |
         | 09 | Experiments B, C, D | `scripts/run_detector.py` | `runs/detect/exp{B,C,D}_*/` |
         | 10 | results comparison | `scripts/compare_runs.py`, `scripts/knife_confusion.py` | comparison tables and charts |
-        | 11 | report figures | `scripts/make_report_assets.py` | `report_assets/` |
+        | 11 | report figures | `scripts/make_report_assets.py` | `docs/figures/` |
         | 12 | midterm report | `scripts/make_midterm_report.py` | `docs/report/midterm_report.docx` |
         | 13 | archive | `src/xray_tip/lab_masks.py` (no longer used), notebook generators | — |
         | 14 | final comparison tools | `scripts/fit_item_calibration.py`, `check_synth_quality.py`, `check_rwsc_losses.py`, `compare_seeds.py`, `analyze_fusion_metrics.py` | `configs/calibration.yaml`, gates, seed tables, fusion metrics |
@@ -106,9 +106,9 @@ def nb00() -> list:
         code('''\
         print(to_repo_path(ROOT / "pidray/train/xray_00001.png"), "->", from_repo_path("pidray/train/xray_00001.png"))
         print("device:", pick_device(), "| for Ultralytics:", yolo_device())'''),
-        md("## Data and runs present on this machine\nPIDray (`pidray/`), the YOLO dataset, synthetic sets, `runs/` and weights are git-ignored, so a fresh clone has only the lab library and the pairing file. `summaries/11_reproduce.md` lists the commands that recreate the rest."),
+        md("## Data and runs present on this machine\nPIDray (`pidray/`), the YOLO dataset, synthetic sets, `runs/` and weights are git-ignored, so a fresh clone has only the lab library and the pairing file. `docs/summaries/11_reproduce.md` lists the commands that recreate the rest."),
         code('''\
-        need = {"raw lab scans (read-only)": "Data Aug Project", "hand-drawn labels": "data/lab/manual",
+        need = {"raw lab scans (read-only)": "data/lab/raw", "hand-drawn labels": "data/lab/manual",
                 "lab library": "data/lab/instances.csv", "PIDray release": "pidray/annotations",
                 "PIDray YOLO dataset": "data/pidray_yolo/split_info.json", "pairing file": "data/synth/pairings.csv",
                 "synthetic set B": "data/synth/multiplicative/meta.csv", "synthetic set C": "data/synth/rwsc/meta.csv",
@@ -145,9 +145,9 @@ def nb00() -> list:
         for f in ["detector", "synthesis", "rwsc", "rwsc_v2", "calibration", "final_runs"]:
             print(f"--- configs/{f}.yaml\\n" + (ROOT / "configs" / f"{f}.yaml").read_text())'''),
         md("## Pipeline figure"),
-        code(SHOW + '\ndisplay(Image(filename=str(ROOT / "report_assets/01_pipeline/pipeline_diagram.png"), width=1000))'),
+        code(SHOW + '\ndisplay(Image(filename=str(ROOT / "docs/figures/01_pipeline/pipeline_diagram.png"), width=1000))'),
         md("""
-        ## Headline results so far (one seed, pairing file v2; `summaries/07_results.md`)
+        ## Headline results so far (one seed, pairing file v2; `docs/summaries/07_results.md`)
         Overall mAP@0.5:0.95 on the real test sets:
 
         | exp | training data | test_easy | test_hard | test_hidden |
@@ -170,7 +170,7 @@ def nb01() -> list:
         md("""
         # 01 · Lab threat-item library (`scripts/build_lab_library.py`)
 
-        **Input:** the lab scans of isolated items. The raw scans in `Data Aug Project/` are **read-only**. The team copied the usable scans to `data/lab/manual/<n>.jpg` (sequential names, D-015) and drew one polygon per item in labelme / X-AnyLabeling (`<n>.json`, D-012).
+        **Input:** the lab scans of isolated items. The raw scans in `data/lab/raw/` are **read-only**. The team copied the usable scans to `data/lab/manual/<n>.jpg` (sequential names, D-015) and drew one polygon per item in labelme / X-AnyLabeling (`<n>.json`, D-012).
 
         **Output** (`data/lab/`): `manifest.csv` (one row per scan), `instances.csv` (one row per item), full-size `masks/`, white-background `cutouts/` + `cutout_masks/` (crops used for synthesis), `overlays/` for visual checks.
 
@@ -822,7 +822,7 @@ def nb07() -> list:
         - `synth_item_pixels`: 300 random images per class of a synthetic set; the item mask is recovered by re-running `place` on the stored pairing.
         - `cmd_style` plots hue / saturation / value histograms per class and group and writes the means.
 
-        Finding (L-003, `summaries/07_results.md` 7.5): lab items are much paler and brighter than real PIDray items; RWSC and concat over-saturate; multiplicative is closest to real in brightness for all classes and in saturation for wrenches and scissors.
+        Finding (L-003, `docs/summaries/07_results.md` 7.5): lab items are much paler and brighter than real PIDray items; RWSC and concat over-saturate; multiplicative is closest to real in brightness for all classes and in saturation for wrenches and scissors.
         """),
         src_cell(P, "real_item_pixels", "lab_item_pixels", "synth_item_pixels", "cmd_style"),
         code('''\
@@ -1077,7 +1077,7 @@ def nb10() -> list:
 
         Both only read `runs/detect/<run>/` (test_metrics.csv, eval/<split>/predictions.json). Here `OUT` is redirected to `runs/notebooks/analysis/`.
 
-        **Reading the numbers:** one training seed per experiment. The v1 → v2 rerun moved numbers by up to about ±0.03, so differences of about 0.01–0.02 are unresolved (`summaries/08_interpretation.md`).
+        **Reading the numbers:** one training seed per experiment. The v1 → v2 rerun moved numbers by up to about ±0.03, so differences of about 0.01–0.02 are unresolved (`docs/summaries/08_interpretation.md`).
         """),
         code(SETUP),
         run_settings('RUNS = ["expA_real_only", "expB_multiplicative", "expC_rwsc", "expD_concat"]   # first = baseline'),
@@ -1121,20 +1121,20 @@ def nb11() -> list:
         md("""
         # 11 · Report and slide figures (`scripts/make_report_assets.py`)
 
-        Collects and draws every figure, table and example image for the report and slides into `report_assets/` (captions in `report_assets/README.md`). It only **reads** runs, data and raw scans. Sections can be run on their own:
+        Collects and draws every figure, table and example image for the report and slides into `docs/figures/` (captions in `docs/figures/README.md`). It only **reads** runs, data and raw scans. Sections can be run on their own:
 
         ```
         python scripts/make_report_assets.py            # all sections
         python scripts/make_report_assets.py results    # pipeline, data, synthesis, style, rwsc, detector, results, qualitative, tables
         ```
 
-        In this notebook `OUT` is redirected to `runs/notebooks/report_assets/`, so `report_assets/` (tracked in git) does not change.
+        In this notebook `OUT` is redirected to `runs/notebooks/report_assets/`, so `docs/figures/` (tracked in git) does not change.
         """),
         code(SETUP),
         run_settings('''\
         SECTIONS_TO_RUN = []   # e.g. ["tables"]; all sections in order = list(SECTIONS). Writes to runs/notebooks/report_assets/'''),
         md("## Imports, paths and the chart style\nColour code for all charts: A grey, B blue, C orange, D green (checked for colour-vision deficiency). Boxes on images: knife red, wrench blue, scissors green."),
-        header_cell(P, extra='OUT = ROOT / "runs" / "notebooks" / "report_assets"  # notebook only: keep report_assets/ untouched'),
+        header_cell(P, extra='OUT = ROOT / "runs" / "notebooks" / "report_assets"  # notebook only: keep docs/figures/ untouched'),
         md("## Helpers\nFolder creation, saving, copying, image grids with titles, box drawing, cropping, half-up rounding (so tables match `docs/`), bar labels, label reading, the merged metrics table, and Markdown/CSV/PNG table writing."),
         src_cell(P, "d", "save", "copy", "imwrite", "rgb", "photo_grid", "draw_box", "crop", "hu", "bar_labels",
                  "yolo_boxes", "metrics", "md_table", "write_table"),
@@ -1158,7 +1158,7 @@ def nb11() -> list:
         src_cell(P, "_GT", "gt_boxes", "preds_by_image", "sec_qualitative"),
         md("## 09 Tables\nEvery report table as CSV, Markdown and PNG."),
         src_cell(P, "sec_tables"),
-        md("## 10 Final comparison\nFigures and tables of the final experiments (`report_assets/10_final/`, tables `09_tables/final_*`): detection over seeds 0–2 (`seeds_chart`: mean, seed range and every seed; the change against A with the reading rule), the calibration exponents, the loss-test table, item statistics and gates of every generator, FID/KID with the real-vs-real reference, background PSNR/SSIM, the fusion metrics, the v3 training curves and sample grids. It reads the outputs of the scripts in notebook 14 and skips what does not exist yet."),
+        md("## 10 Final comparison\nFigures and tables of the final experiments (`docs/figures/10_final/`, tables `09_tables/final_*`): detection over seeds 0–2 (`seeds_chart`: mean, seed range and every seed; the change against A with the reading rule), the calibration exponents, the loss-test table, item statistics and gates of every generator, FID/KID with the real-vs-real reference, background PSNR/SSIM, the fusion metrics, the v3 training curves and sample grids. It reads the outputs of the scripts in notebook 14 and skips what does not exist yet."),
         src_cell(P, "FINAL", "FINAL_COLOR", "OPTIONAL", "OPTIONAL_COLOR", "SET_LABEL", "SET_COLOR", "seeds_chart",
                  "sec_final", "SECTIONS"),
         code('''\
@@ -1169,7 +1169,7 @@ def nb11() -> list:
         code('''\
         from IPython.display import Image, display
         for f in ["03_synthesis_before_after/before_after_overview_zoom.jpg", "07_results/overall_mAP50-95_A-D.png"]:
-            display(Image(filename=str(ROOT / "report_assets" / f), width=1000))'''),
+            display(Image(filename=str(ROOT / "docs/figures" / f), width=1000))'''),
     ]
 
 
@@ -1181,7 +1181,7 @@ def nb12() -> list:
         md("""
         # 12 · The midterm report (`scripts/make_midterm_report.py`)
 
-        Writes the IEEE two-column Word report `docs/report/midterm_report.docx` (`--pdf` also exports a PDF through Word). The report text lives in `build()`; every number in it comes from the logged runs (`docs/progress.md`, `report_assets/09_tables/`), and the figures from `report_assets/` (notebook 11).
+        Writes the IEEE two-column Word report `docs/report/midterm_report.docx` (`--pdf` also exports a PDF through Word). The report text lives in `build()`; every number in it comes from the logged runs (`docs/progress.md`, `docs/figures/09_tables/`), and the figures from `docs/figures/` (notebook 11).
 
         ```
         python scripts/make_midterm_report.py [--pdf]
@@ -1282,7 +1282,7 @@ def nb14() -> list:
         md("""
         # 14 · Tools of the final comparison: calibration, quality gates, loss check, seeds, fusion metrics
 
-        The final experiments (`docs/final_push_agent_brief.md`, D-020 to D-023) add a calibrated simple baseline (B+), retrained fusion networks (C3, D3) and three detector seeds per condition. This notebook shows the scripts that support them:
+        The final experiments (`docs/plans/final_push_agent_brief.md`, D-020 to D-023) add a calibrated simple baseline (B+), retrained fusion networks (C3, D3) and three detector seeds per condition. This notebook shows the scripts that support them:
 
         | script | what it does | output |
         |---|---|---|
@@ -1338,7 +1338,7 @@ def nb14() -> list:
 
         - `parse_sets` / `set_statistics`: a set is a folder under `data/synth`, or `name=weights.pt`, which renders the sampled pairings on the fly with that checkpoint (for the short loss tests).
         - `save_panels`: one image per class with the bag, every set and real examples (gate G6 is this visual check).
-        - `gates`: G1 high-frequency energy ≤ 1.3 × real; G2 bright share ≤ calibrated composite + 0.05; G3 saturation and value within 15 grey levels of the calibrated composite and no further from real than set B. Thresholds were fixed before any new detector result (`docs/final_push_agent_brief.md`, section 5).
+        - `gates`: G1 high-frequency energy ≤ 1.3 × real; G2 bright share ≤ calibrated composite + 0.05; G3 saturation and value within 15 grey levels of the calibrated composite and no further from real than set B. Thresholds were fixed before any new detector result (`docs/plans/final_push_agent_brief.md`, section 5).
         """),
         src_cell("src/xray_tip/quality.py", "hsv_stats", "hf_energy",
                  note="shared with analyze_fusion_metrics.py, analyze_item_stats_by_split.py and eval_rwsc_colour.py"),

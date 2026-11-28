@@ -4,10 +4,10 @@
     python scripts/make_final_report.py --pdf      # also docs/report/final_report.pdf (needs Microsoft Word)
 
 Same layout and helpers as the midterm report (scripts/make_midterm_report.py). Text is written here.
-Numbers come from the measured runs: the detection table is read from report_assets/09_tables/final_*.csv
+Numbers come from the measured runs: the detection table is read from docs/figures/09_tables/final_*.csv
 (written by scripts/make_report_assets.py from runs/analysis/seeds_summary.csv); the other values are
-those logged in docs/progress.md and summaries/07_results.md, section 7.0. Figures are read from
-report_assets/ (scripts/make_report_assets.py and scripts/make_final_presentation_figures.py).
+those logged in docs/progress.md and docs/summaries/07_results.md, section 7.0. Figures are read from
+docs/figures/ (scripts/make_report_assets.py and scripts/make_final_presentation_figures.py).
 """
 from __future__ import annotations
 
@@ -49,7 +49,7 @@ def detection_rows() -> list[list[str]]:
     for key, label in [("C", "C v2 + RWSC-Fusion v2"), ("D", "D v2 + concat ablation v2")]:
         rows.append([label, short(main[key]["val"])] + [short(main[key][c]) for c in cols])
     rows.append(["*Controls, three seeds each*"] + [""] * 7)
-    # validation means of the controls: report_assets/10_final/seeds_comparison.md
+    # validation means of the controls: docs/figures/10_final/seeds_comparison.md
     for key, label, val in [("C3-g1", "C3-g1: second instance of the C3 generator", "0.892 ± 0.000"),
                             ("E", "E: C3 without edge attention", "0.889 ± 0.003"),
                             ("F", "F: B+ with a bag-noise layer", "0.891 ± 0.001")]:
@@ -542,7 +542,7 @@ def build() -> Report:
     R.h1("Reproducibility")
     R.para("Settings are in configs/*.yaml, seeds are fixed, environment.yml pins the software, and the "
            "pairing file and the item exponents are version-controlled. Every result has a script and a "
-           "command in one ordered list (summaries/11_reproduce.md), each run keeps its configuration, "
+           "command in one ordered list (docs/summaries/11_reproduce.md), each run keeps its configuration, "
            "versions and logs, and scripts/check_run.py repeats the per-job checks. Fifteen notebooks "
            "explain the code in pipeline order. PIDray, checkpoints and generated images are not in the "
            "repository: github.com/Damjan-Veljanoski/Style-Adaptive-X-ray-Threat-Image-Synthesis.")
