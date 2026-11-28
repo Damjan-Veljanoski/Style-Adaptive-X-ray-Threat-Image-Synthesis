@@ -235,3 +235,8 @@ package-lock.json
 
 # macOS folder metadata
 .DS_Store
+
+# Drive bundle, extracted samples, notebook outputs (never commit)
+drive_bundle/
+data/synth_samples/
+outputs/
