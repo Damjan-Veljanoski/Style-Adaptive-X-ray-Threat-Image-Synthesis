@@ -1,2 +1,0 @@
-White thick box = ground truth. Coloured boxes = predictions with score >= 0.25: red = knife, blue = wrench, green = scissors (label shows class and score).
-Counts over all three test sets: knives fixed by B 376 images, knives missed by all of A-D 644 images.
