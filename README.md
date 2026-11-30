@@ -10,14 +10,72 @@ We scan threat items (knives, wrenches, scissors) on their own, insert them into
 
 ## Quick start
 
-The shortest path to the demo (details for each operating system in [Setup](#setup)):
+> **The main way to test the project is the desktop app `app.py`:** choose a blending method, a bag and a scanned threat item (from drop-down lists, or with *Choose random*), press **GO**, and the result is shown next to the original bag. See [Run the app](#run-the-app-the-main-way-to-test-the-project). The [notebooks](#the-notebooks) are the second way: they walk through every step of the pipeline and the experiments.
+
+The shortest path to the app (details for each operating system in [Setup](#setup)):
 
 1. Install [Git](https://git-scm.com/downloads) and [uv](https://docs.astral.sh/uv/getting-started/installation/).
 2. Clone this repository and run `uv sync` in it (installs Python 3.11 and every package from `uv.lock`).
 3. Download `pidray.zip` and `xray_tip_artifacts.zip` from the [Google Drive folder "rwsc"](https://drive.google.com/drive/folders/1e0Y8jLstm2m9PeiZoF5zKk0l12A0lyI8?usp=sharing) into the repository folder and extract both there ([Download the data and trained models](#download-the-data-and-trained-models)).
-4. Run `uv run jupyter lab` and open `notebooks/00_setup_and_data_check.ipynb`: it checks that everything is in place.
-5. Run `notebooks/02_pidray_dataset.ipynb` once (builds the YOLO version of PIDray, under 1 min).
-6. Open `notebooks/09_demo_pipeline.ipynb`, change the settings cell, and run all cells.
+4. Build the YOLO version of PIDray once (notebook 02, under 1 min): `uv run jupyter nbconvert --to notebook --execute --inplace notebooks/02_pidray_dataset.ipynb`
+5. **Start the app: `uv run python app.py`**
+
+## Run the app (the main way to test the project)
+
+![The app: method, bag and item chosen on the left; the bag before, the result with its automatic label (red) and a detector's prediction (blue), and zooms on the item on the right](assets/readme/app.jpg)
+
+The app needs the four setup steps of the [Quick start](#quick-start) (`uv sync`, both downloads extracted, notebook 02 run once). Then, from the repository folder:
+
+**Windows** (PowerShell):
+
+```powershell
+cd Style-Adaptive-X-ray-Threat-Image-Synthesis
+```
+
+```powershell
+uv run python app.py
+```
+
+**macOS** (Terminal, zsh):
+
+```zsh
+cd Style-Adaptive-X-ray-Threat-Image-Synthesis
+uv run python app.py
+```
+
+**Linux** (bash, in a desktop session):
+
+```bash
+cd Style-Adaptive-X-ray-Threat-Image-Synthesis
+uv run python app.py
+```
+
+Add `--device cpu` to force the CPU (`uv run python app.py --device cpu`); by default the app uses an NVIDIA GPU, else Apple MPS, else the CPU. No GPU is needed: on the CPU the first RWSC-Fusion image takes about 2.5 s (loading the network), every later one about 0.2 s.
+
+How to use it:
+
+| control | what it does |
+|---|---|
+| **1. Method** | the blending method: RWSC-Fusion v3 (C3, our final model), the concatenation ablation v3 (D3), multiplicative TIP (B), calibrated multiplicative (B+), noise-matched calibrated multiplicative (F), the first-version networks (C v2, D v2), a plain paste, or **Compare all methods side by side** (the same item, bag and position blended by every method) |
+| **2. Background bag** | one of the 14,861 PIDray bags allowed for synthesis: pick from the list, type a file name (for example `xray_00929.png`), or press **Choose random**; a thumbnail shows the bag |
+| **3. Scanned threat item** | one of the 44 items we scanned in the lab (knives, wrenches, scissors); the *class* list narrows the item list, **Choose random** picks an item of that class; a thumbnail shows the cutout |
+| **4. Placement** | rotation and mirror; the *size and position seed* draws the item's size from the real PIDray boxes of its class and a position with at least 90% of the item on the bag (the same rules as the training sets); **Choose random** changes rotation, mirror and seed |
+| **5. Detector** (optional) | draws the predictions of one of our trained YOLO26s detectors (A, B, B+, C3 or D3, seed 0) on the result, to see whether it finds the inserted item |
+| **Randomize everything** | random bag, item and placement |
+| **GO** (or Enter) | renders and shows: the bag before, the result with its automatic YOLO label box (red) and the detector's boxes (blue), and zooms on the item before / after / what changed |
+| **Save result** | writes the image(s), their YOLO label files and the shown view to `outputs/app/` |
+
+The toolbar under the image zooms and pans (magnifier, cross arrows; the house resets the view). The line above the image gives the item, the bag, the rotation, zoom and position, the time taken and the detector's output.
+
+Notes:
+
+- **First start:** the app computes the size distribution of the real PIDray boxes once (about 30 s; GO is enabled when it is done) and caches it in `outputs/app/real_sizes.npz`, so later starts take a few seconds.
+- **The first use of a network or detector** loads it (a few seconds); after that one image takes about 0.2 s on our GPU.
+- A method whose generator weights are missing (no `runs/rwsc/` from `xray_tip_artifacts.zip`) is left out of the list and named under it; if `pidray/` or `data/pidray_yolo/` is missing, the app says which step to do and closes.
+- **Linux** needs a graphical desktop (X11 or Wayland); over SSH or on a headless server there is no window to open, so use the [notebooks](#the-notebooks) instead. Under WSL2 on Windows 11 the window opens through WSLg.
+- The app uses the same library code as notebook 09 (`xray_tip.synthesis`, `xray_tip.rwsc`), so its images are the ones the training sets were made with. The GUI is tkinter and matplotlib, already installed by `uv sync`; nothing else is needed.
+
+*Tested on Windows 11 (RTX 5070): every method, the all-methods comparison, the detectors, Save, and the CPU path (`--device cpu`). On Linux (Ubuntu under WSL2) we checked that uv's Python 3.11 opens a tkinter / matplotlib window; the full app was not run there. macOS was not tested (uv's Python for macOS includes tkinter).*
 
 ## Requirements
 
@@ -27,7 +85,7 @@ The shortest path to the demo (details for each operating system in [Setup](#set
 
 ## Setup
 
-All commands are run from the repository folder (the folder that holds this README).
+All commands are run from the repository folder (the folder that holds this README). After the setup for your system: [download and extract the data](#download-the-data-and-trained-models), run notebook 02 once, then **start the app with `uv run python app.py`** ([Run the app](#run-the-app-the-main-way-to-test-the-project)).
 
 ### Windows 10/11 (PowerShell)
 
@@ -53,7 +111,11 @@ uv sync
 uv run python -c "import torch, xray_tip; from xray_tip.paths import pick_device; print(torch.__version__, torch.cuda.is_available(), pick_device())"
 ```
 
-On a machine with an NVIDIA GPU this prints `2.11.0+cu128 True cuda`. The lock file installs the CUDA 12.8 build of PyTorch on Windows (the plain PyPI wheel would be CPU-only). Then start Jupyter:
+On a machine with an NVIDIA GPU this prints `2.11.0+cu128 True cuda`. The lock file installs the CUDA 12.8 build of PyTorch on Windows (the plain PyPI wheel would be CPU-only). After [downloading the data](#download-the-data-and-trained-models) and running notebook 02 once, start the app (main way to test) or Jupyter (the notebooks):
+
+```powershell
+uv run python app.py
+```
 
 ```powershell
 uv run jupyter lab
@@ -65,7 +127,7 @@ If extracting `pidray.zip` fails with long file names, enable long paths once (a
 
 ### macOS (zsh)
 
-*Not run: the team did not run the project on macOS.* On macOS the lock file installs the default PyPI build of PyTorch (Apple Silicon; there are no CUDA builds for macOS), which uses Apple's MPS or the CPU. The demo and the analyses are expected to work there: the CPU path was checked on Windows. Training is not practical without an NVIDIA GPU.
+*Not run: the team did not run the project on macOS.* On macOS the lock file installs the default PyPI build of PyTorch (Apple Silicon; there are no CUDA builds for macOS), which uses Apple's MPS or the CPU. The app, the demo and the analyses are expected to work there: the CPU path was checked on Windows. Training is not practical without an NVIDIA GPU.
 
 ```zsh
 curl -LsSf https://astral.sh/uv/install.sh | sh
@@ -73,12 +135,14 @@ git clone https://github.com/Damjan-Veljanoski/Style-Adaptive-X-ray-Threat-Image
 cd Style-Adaptive-X-ray-Threat-Image-Synthesis
 uv sync
 uv run python -c "import torch, xray_tip; from xray_tip.paths import pick_device; print(torch.__version__, pick_device())"
-uv run jupyter lab
+# after downloading the data (next section) and running notebook 02 once:
+uv run python app.py      # the app: main way to test
+uv run jupyter lab        # the notebooks
 ```
 
 ### Linux (bash)
 
-*Tested on Ubuntu 26.04 under WSL2 on the same machine (RTX 5070): uv install, clone (from a local copy), `uv sync`, the check line (prints `2.11.0+cu128 True`), extraction with `python3 -m zipfile` and notebooks 00, 02 and 09 run with `nbconvert`; `jupyter lab` itself was not started there. Native Linux was not tested.* The lock file installs the CUDA 12.8 build of PyTorch (x86_64 and aarch64 wheels); you need an NVIDIA driver that supports CUDA 12.8.
+*Tested on Ubuntu 26.04 under WSL2 on the same machine (RTX 5070): uv install, clone (from a local copy), `uv sync`, the check line (prints `2.11.0+cu128 True`), extraction with `python3 -m zipfile` and notebooks 00, 02 and 09 run with `nbconvert`; `jupyter lab` itself was not started there, and of the app only its window toolkit was checked (uv's Python opens a tkinter / matplotlib window through WSLg). Native Linux was not tested.* The lock file installs the CUDA 12.8 build of PyTorch (x86_64 and aarch64 wheels); you need an NVIDIA driver that supports CUDA 12.8.
 
 ```bash
 curl -LsSf https://astral.sh/uv/install.sh | sh
@@ -86,7 +150,9 @@ git clone https://github.com/Damjan-Veljanoski/Style-Adaptive-X-ray-Threat-Image
 cd Style-Adaptive-X-ray-Threat-Image-Synthesis
 uv sync
 uv run python -c "import torch, xray_tip; print(torch.__version__, torch.cuda.is_available())"
-uv run jupyter lab
+# after downloading the data (next section) and running notebook 02 once:
+uv run python app.py      # the app: main way to test (needs a desktop session)
+uv run jupyter lab        # the notebooks
 ```
 
 **WSL2:** keep the repository and the data on the Linux file system (for example under `~/`), not under `/mnt/c`: reading 47,000 images through `/mnt/c` is very slow.
@@ -163,9 +229,19 @@ The extraction commands for Windows were tested on the local copies of both arch
 
 **PIDray** is the property of its authors (Zhang et al., IJCV 2023; Wang et al., ICCV 2021) and is for academic use under their terms. `pidray.zip` is the team's copy of their original release; the official source is the authors' Google Drive file `pidray.zip` (file id `1UMq0CP20lKcraOTvsFMjiLjPfDam9jAp`, <https://drive.google.com/file/d/1UMq0CP20lKcraOTvsFMjiLjPfDam9jAp>), linked from the authors' code repository <https://github.com/lutao2021/PIDray>.
 
-## Run the demo
+## The notebooks
 
-Open `notebooks/09_demo_pipeline.ipynb`. One settings cell holds every choice:
+The second way to test the project, after [the app](#run-the-app-the-main-way-to-test-the-project): ten Jupyter notebooks that show every step of the pipeline with figures, from the lab scans to the final comparison. Start Jupyter from the repository folder (the same command on Windows, macOS and Linux):
+
+```powershell
+uv run jupyter lab
+```
+
+Open `notebooks/00_setup_and_data_check.ipynb` first: it checks that every downloaded file is in place.
+
+### Step-by-step demo (notebook 09)
+
+`notebooks/09_demo_pipeline.ipynb` does what the app does, one step at a time with a figure for each step. One settings cell holds every choice:
 
 | setting | what it does |
 |---|---|
@@ -181,9 +257,9 @@ Each step shows a figure: the item (raw scan, hand-drawn polygon, mask, cutout),
 
 ![Demo, step 7: one knife blended into the same bag by all eight techniques](assets/readme/demo_techniques.jpg)
 
-## Run the full pipeline
+### All ten notebooks: the full pipeline
 
-Ten notebooks in `notebooks/`, in pipeline order. With the default settings each one only reads existing data (or writes small results to `outputs/`), and they were all executed that way, so they show results on GitHub. Slow or overwriting steps have a flag in the settings cell that is `False` by default.
+The notebooks in `notebooks/`, in pipeline order. With the default settings each one only reads existing data (or writes small results to `outputs/`), and they were all executed that way, so they show results on GitHub. Slow or overwriting steps have a flag in the settings cell that is `False` by default.
 
 | # | notebook | contents | needs | default run time | flags for the long steps |
 |---|---|---|---|---|---|
@@ -196,7 +272,7 @@ Ten notebooks in `notebooks/`, in pipeline order. With the default settings each
 | 06 | `06_synthesis_quality` | style, FID/KID, background preservation, gates G1-G5, Q^AB/F, analysis by class / overlap / scale / location | Drive bundle; recomputing needs full sets | about 10 s (saved results) | `RECOMPUTE_*` |
 | 07 | `07_detector_experiments` | shared detector settings, one experiment end to end, the 26 runs with the exact call for each, run checks | Drive bundle | about 10 s | `RUN_SMOKE_TEST`, `RUN_TRAINING` |
 | 08 | `08_results_and_analysis` | three-seed comparison and reading rule, per-class tables, knife confusion, scissors on test_hidden, item statistics per split | Drive bundle, notebook 02 | about 20 s | `RECOMPUTE_*` |
-| 09 | `09_demo_pipeline` | interactive demo | `pidray/`, notebook 02, generator weights | about 30 s | `SAVE` |
+| 09 | `09_demo_pipeline` | step-by-step demo (the app shows the same in one window) | `pidray/`, notebook 02, generator weights | about 30 s | `SAVE` |
 
 Run a notebook without the browser (the outputs are saved into the notebook):
 
@@ -237,6 +313,9 @@ uv run jupyter nbconvert --to notebook --execute --inplace notebooks/02_pidray_d
 - **Hard links are not supported on the drive** (for example some network or exFAT drives): notebook 02 copies the images instead (about 7 GB), with no action needed.
 - **Notebook 00 reports a missing file.** The line names the archive it comes from; extract that archive at the repository root (see [Download the data and trained models](#download-the-data-and-trained-models)). A missing `data/pidray_yolo/` is built by notebook 02.
 - **"the installed xray_tip belongs to another checkout".** Run `uv sync` in the folder you are working in.
+- **The app says `No module named 'tkinter'` or `_tkinter`.** Start it with `uv run python app.py` (uv's Python includes tkinter). With a system Python on Debian or Ubuntu, `sudo apt install python3-tk` adds it; with Homebrew on macOS, `brew install python-tk@3.11`.
+- **The app says `couldn't connect to display` (Linux).** There is no graphical session (SSH, headless server, or `DISPLAY` not set). Run it on a desktop, use `ssh -X`, or use the notebooks.
+- **The app window is larger than the screen or text is tiny.** The window adapts to the screen size at start; it can be resized freely, and the image area scales with it.
 
 ---
 
@@ -361,6 +440,7 @@ The paper reports a background MAE of 1.94 and a PSNR of 39.1 dB for its model; 
 
 ```
 README.md                  this file
+app.py                     the desktop app: method, bag and item -> result (the main way to test the project)
 pyproject.toml, uv.lock    the package and its locked dependencies (Windows, Linux, macOS)
 .python-version            Python 3.11
 configs/                   detector.yaml, synthesis.yaml, rwsc.yaml (v3), rwsc_v2.yaml, calibration.yaml, final_runs.yaml
