@@ -503,10 +503,42 @@ def check_setup() -> list[str]:
     return problems
 
 
+def run_check(device: str | None) -> int:
+    """Headless setup check (for scripts and coding agents): every available method renders one image."""
+    problems = check_setup()
+    if problems:
+        print("NOT READY:\n" + "\n".join(problems))
+        return 1
+    try:
+        import tkinter  # noqa: F401  the window toolkit
+    except ImportError as ex:
+        print(f"NOT READY: tkinter is missing ({ex}); start the app with `uv run python app.py`")
+        return 1
+    engine = Engine(device)
+    print(f"device {engine.device}; {len(engine.items)} items, {len(engine.pool):,} bags")
+    engine.load_sizes()
+    pair = engine.make_pair("scan13_i1", Path(sorted(engine.pool)[0]).name, 30.0, False, 0)
+    for m in engine.methods:
+        t0 = time.perf_counter()
+        img, _, box, _ = engine.render(pair, m[1])
+        print(f"  {m[1]:22s} {img.shape[1]} x {img.shape[0]} px, label box {box}, {time.perf_counter() - t0:.2f} s")
+    if engine.missing:
+        print(f"methods without weights (left out of the app): {engine.missing}")
+    det = [d for d in engine.detectors if d[1]]
+    print(f"detectors available: {[d[1] for d in det]}")
+    print("READY: start the app with `uv run python app.py`")
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--device", default=None, help='"cpu", "cuda" or "mps" (default: automatic)')
+    ap.add_argument("--check", action="store_true",
+                    help="no window: render one image with every available method, print the result and exit "
+                         "(0 = the app is ready)")
     args = ap.parse_args()
+    if args.check:
+        sys.exit(run_check(args.device))
 
     if sys.platform == "win32":  # sharp text on high-DPI Windows screens
         try:

@@ -12,7 +12,9 @@ We scan threat items (knives, wrenches, scissors) on their own, insert them into
 
 > **The main way to test the project is the desktop app `app.py`:** choose a blending method, a bag and a scanned threat item (from drop-down lists, or with *Choose random*), press **GO**, and the result is shown next to the original bag. See [Run the app](#run-the-app-the-main-way-to-test-the-project). The [notebooks](#the-notebooks) are the second way: they walk through every step of the pipeline and the experiments.
 
-The shortest path to the app (details for each operating system in [Setup](#setup)):
+**Let an AI coding agent set it up for you.** The repository has setup instructions written for coding agents: [`AGENTS.md`](AGENTS.md) (read by Codex, Cursor, Copilot and most agents) and [`CLAUDE.md`](CLAUDE.md) (read by Claude Code; it loads `AGENTS.md`). Clone the repository, open an agent in its folder, and ask it, for example: *"Set up this project for me following AGENTS.md."* The agent installs the environment, asks you to download the two data files from Google Drive in your browser (or finds them in your Downloads folder), checks and extracts them, builds the dataset, and confirms with `uv run python app.py --check` (prints `READY`). Then start the app yourself with `uv run python app.py`. *(Every command in `AGENTS.md` comes from the tested setup below and `app.py --check` was run on Windows; the agent instructions themselves were not run end to end from a fresh clone, and the optional `gdown` download in them was not tested.)*
+
+To do it by hand, the shortest path to the app (details for each operating system in [Setup](#setup)):
 
 1. Install [Git](https://git-scm.com/downloads) and [uv](https://docs.astral.sh/uv/getting-started/installation/).
 2. Clone this repository and run `uv sync` in it (installs Python 3.11 and every package from `uv.lock`).
@@ -50,7 +52,7 @@ cd Style-Adaptive-X-ray-Threat-Image-Synthesis
 uv run python app.py
 ```
 
-Add `--device cpu` to force the CPU (`uv run python app.py --device cpu`); by default the app uses an NVIDIA GPU, else Apple MPS, else the CPU. No GPU is needed: on the CPU the first RWSC-Fusion image takes about 2.5 s (loading the network), every later one about 0.2 s.
+`uv run python app.py --check` checks the setup without opening a window: it renders one image with every available method and ends with `READY` (or says which setup step is missing). Add `--device cpu` to force the CPU (`uv run python app.py --device cpu`); by default the app uses an NVIDIA GPU, else Apple MPS, else the CPU. No GPU is needed: on the CPU the first RWSC-Fusion image takes about 2.5 s (loading the network), every later one about 0.2 s.
 
 How to use it:
 
@@ -441,6 +443,7 @@ The paper reports a background MAE of 1.94 and a PSNR of 39.1 dB for its model; 
 ```
 README.md                  this file
 app.py                     the desktop app: method, bag and item -> result (the main way to test the project)
+AGENTS.md, CLAUDE.md       setup instructions for AI coding agents
 pyproject.toml, uv.lock    the package and its locked dependencies (Windows, Linux, macOS)
 .python-version            Python 3.11
 configs/                   detector.yaml, synthesis.yaml, rwsc.yaml (v3), rwsc_v2.yaml, calibration.yaml, final_runs.yaml
